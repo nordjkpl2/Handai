@@ -1,4 +1,5 @@
-# noise que procura código lento
+# Checks that find bugs and slow code; style checks stay out (noise).
+# Beyond performance-*: checks whose fix removes a copy, a scan or an allocation.
 Checks: >
   -*,
   bugprone-*,
@@ -9,6 +10,21 @@ Checks: >
   modernize-use-starts-ends-with,
   readability-redundant-string-cstr,
   readability-redundant-string-init,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-virtual-class-destructor,
+  misc-redundant-expression,
+  misc-misplaced-const,
+  misc-throw-by-value-catch-by-reference,
+  misc-unconventional-assign-operator,
+  misc-definitions-in-headers,
+  misc-uniqueptr-reset-release,
+  cert-err34-c,
+  cert-flp30-c,
+  cert-oop58-cpp,
+  readability-suspicious-call-argument,
+  readability-misleading-indentation,
+  readability-static-accessed-through-instance,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions,
   -performance-inefficient-string-concatenation
@@ -16,5 +32,4 @@ WarningsAsErrors: ''
 HeaderFilterRegex: 'src/.*'
 CheckOptions:
   performance-for-range-copy.WarnOnAllAutoCopies: true
-  performance-inefficient-vector-operation.EnableProto: false
   performance-unnecessary-value-param.AllowedTypes: ''

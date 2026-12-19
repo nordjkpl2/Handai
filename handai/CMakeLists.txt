@@ -24,6 +24,12 @@ add_executable(hn ${hn_sources} ${hn_lib_cpp})
 target_include_directories(hn PRIVATE src)
 target_compile_definitions(hn PRIVATE HN_VERSION="${PROJECT_VERSION}")  # shown by `hn help`
 target_compile_options(hn PRIVATE -Wall -Wextra -Werror=unreachable-code)
+# Test builds only (cmake -B build-san -DHN_SANITIZE=ON): memory errors and UB in hn stop with file:line. 2-3x slower.
+option(HN_SANITIZE "Build hn with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
+if(HN_SANITIZE)
+  target_compile_options(hn PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
+  target_link_options(hn PRIVATE -fsanitize=address,undefined)
+endif()
 if(MINGW)
   target_link_options(hn PRIVATE -static)  # no libc++.dll to carry along with hn.exe
 endif()
