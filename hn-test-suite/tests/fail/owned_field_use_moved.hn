@@ -1,0 +1,7 @@
+// expect-error: moved
+struct Pair { owned<int> a; int n }
+int main() {
+    p = Pair{owned(1), 2}
+    q = p
+    return *p.a + *q.a
+}

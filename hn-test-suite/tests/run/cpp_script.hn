@@ -1,0 +1,38 @@
+// C++ in a file without main: the top-level lines are main, as in any hn script.
+using <std>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <thread>
+#include <optional>
+using namespace std;
+
+enum class Color : int { Red, Green };
+
+constexpr int N = 3;
+
+auto twice(int x) { return x * 2; }
+
+optional<int> half(int x) {
+    if (x % 2) return nullopt;
+    return x / 2;
+}
+
+s = std::string("script")
+print("{}\n", s)
+for (c : s) print([{c}])
+print("\n")
+vector<string> words = {"a", "b"}
+words.emplace_back("c")
+joined = ""s
+for (const auto& w : words) joined += w
+print("{} {}\n", joined, twice(N))
+Color k = Color::Green
+print("{}\n", static_cast<int>(k))
+if (auto h = half(10)) print("half {}\n", *h)
+int got = 0
+std::thread t([&] { got = 42; })
+t.join()
+print("{}\n", got)
+auto text = R"(raw "text")"
+print("{}\n", text)

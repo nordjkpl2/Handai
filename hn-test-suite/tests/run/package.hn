@@ -1,0 +1,12 @@
+// A package written in Handainan (tests/lib/geo.hn). Only the part we use is copied into the program.
+// not-in-c: geo_unused geo_unused_table hn_Vec_neverCalled Unused hn_write
+using <std><geo>
+
+int geo_replaced(int v) { return v + 100 }   // the package has this name too but never calls it, so ours wins
+
+int main() {
+    v = Vec{3, 4}
+    geo_show(v)
+    print("{} {} {} {}\n", geo_norm2(v), v.dot(v), geo_table[1], geo_replaced(1))
+    return 0
+}

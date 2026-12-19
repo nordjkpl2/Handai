@@ -1,0 +1,9 @@
+// EXPECTED: compile error E0301 at line 7
+//   `checkfree` violated: bounds check remains on `b[i]` (cannot prove i < b.len)
+//   hint: add assert(a.len == b.len)
+
+checkfree float dot(float[] a, float[] b) {
+    float s = 0
+    for (size_t i = 0; i < a.len; i++) s += a[i] * b[i]
+    return s
+}

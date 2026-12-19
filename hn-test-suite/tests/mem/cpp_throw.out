@@ -1,0 +1,28 @@
+no throw 3
+second defer sees 1
+first defer
+second defer sees 1
+first defer
+caught boom
+kept 0
+end 0
+ate 1
+end 1
+kept 2
+end 2
+caught boom at 3
+kept 4
+caught boom at 4
+caught boom at 5
+kept 6
+caught boom at 6
+loop defer
+early defer
+loop defer
+loop defer
+early defer
+caught
+seven destroyed
+noisy 7
+seven destroyed
+caught noisy

@@ -1,0 +1,16 @@
+// print without quotes
+using <std>
+
+typedef struct { int age; } Person
+
+print(print aqui\n)
+print(ola, mundo (com parenteses) e "aspas"\n)
+name = "ana"
+p = (Person){30}
+int v[] = {7, 8}
+print({name} tem {p.age} anos; v1 = {v[1]}, soma = {v[0] + v[1]}\n)
+print(100% // nao e comentario, it's ok\n)
+print(\{chaves\} {{duplas}} e \) sozinho\n)
+if (p.age > 1) print(sim\n)
+else print(nao\n)
+print("com aspas continua igual: {}\n", name)

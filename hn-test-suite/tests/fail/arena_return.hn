@@ -1,0 +1,6 @@
+// expect-error: points into 'a'
+int* f() {
+    arena a(64)
+    return a.new(5)
+}
+int main() { return *f() }

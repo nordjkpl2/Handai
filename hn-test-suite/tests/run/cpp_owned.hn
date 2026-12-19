@@ -1,0 +1,56 @@
+// What C++ may keep (a lambda, a constructor, a copied statement) lives until the block ends. `drop` writes -1
+// into the value: freeing too early shows in the output.
+using <std>
+#include <functional>
+#include <utility>
+#include <vector>
+
+int slots[5]
+int* make(int i) {
+    slots[i] = 7
+    return &slots[i]
+}
+void drop(int* x) { *x = -1 }
+
+struct Holder {
+    int* q;
+    Holder(int* x) : q(x) {}
+};
+
+void lambda() {
+    owned<int> p = owned(make(0), drop)
+    int* q = p
+    auto f = [&] { return *q; }
+    print("{}\n", f())
+}
+void function() {
+    owned<int> p = owned(make(1), drop)
+    int* q = p
+    std::function<int()> f = [&] { return *q; }
+    print("{}\n", f())
+}
+void constructor() {
+    owned<int> p = owned(make(2), drop)
+    Holder h(p)
+    print("{}\n", *h.q)
+}
+void braces() {
+    owned<int> p = owned(make(3), drop)
+    std::vector<int*> v{p}
+    print("{}\n", *v[0])
+}
+void binding() {
+    owned<int> p = owned(make(4), drop)
+    int* q = p
+    auto [a, b] = std::make_pair(q, 2)
+    print("{} {}\n", *a, b)
+}
+
+int main() {
+    lambda()
+    function()
+    constructor()
+    braces()
+    binding()
+    print("{}\n", slots[0] + slots[4])
+}

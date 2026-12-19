@@ -1,0 +1,15 @@
+// An enum with data: tag values as in C, and `==` / `!=` against a variant name test the tag.
+using <std>
+
+enum Pay { Cash = 10, Card(int last4) = 20, Wire(int a, int b) }
+
+int is_card(Pay p) { return p == Card }
+
+int main() {
+    p = Card(1234)
+    q = Cash()
+    print("{} {} {}\n", p.tag, q.tag, Wire(1, 2).tag)
+    print("{} {} {}\n", is_card(p), is_card(q), Cash != q)
+    if (Cash == q) print("cash\n")
+    return 0
+}

@@ -1,0 +1,7 @@
+// expect-error: cannot move an owned<T> out of a field
+struct Pair { owned<int> a; int n }
+int main() {
+    p = Pair{owned(1), 2}
+    x = p.a
+    return *x
+}

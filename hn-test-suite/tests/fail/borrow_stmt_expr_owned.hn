@@ -1,0 +1,6 @@
+// expect-error: ({ ... }) is not supported yet in a function with owned<T> values
+int main() {
+    a = owned(1)
+    int b = ({ int c = 2; c; })
+    return *a + b
+}

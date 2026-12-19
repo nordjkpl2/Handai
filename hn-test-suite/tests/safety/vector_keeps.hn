@@ -1,0 +1,10 @@
+// a vector keeps a pointer to an owned value that is gone
+#include <vector>
+int main() {
+    std::vector<int*> list
+    {
+        v = owned(5)
+        list.push_back(&*v)
+    }
+    return *list[0]
+}

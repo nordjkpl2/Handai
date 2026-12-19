@@ -1,0 +1,21 @@
+// Packages that come in by themselves: a file that calls one of their `#pragma hn` names without `using` gets it,
+// with a warning. A function, macro or variable of the program by that name always wins.
+using <std>
+
+// C headers that come in by themselves: a C function or macro used with no declaration in view brings the
+// `#include` of the first header here that declares it, with a warning. Narrow headers go first (a wide one may
+// include them: `<stdlib.h>` can bring in `<limits.h>`). A name the program declares itself always wins.
+#include <limits.h>
+#include <stdint.h>
+#include <ctype.h>
+#include <errno.h>
+#include <assert.h>
+#include <signal.h>
+#include <setjmp.h>
+#include <float.h>
+#include <time.h>
+#include <math.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <inttypes.h>

@@ -1,0 +1,3 @@
+// expect-error: mod/typed.hn:3:
+using "mod/typed.hn"
+int main() { return 0 }

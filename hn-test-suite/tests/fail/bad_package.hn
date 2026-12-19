@@ -1,0 +1,3 @@
+// expect-error: package 'nothing' not found
+using <nothing>
+int main() { return 0 }

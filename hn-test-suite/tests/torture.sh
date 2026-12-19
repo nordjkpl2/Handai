@@ -1,0 +1,25 @@
+#!/bin/bash
+# GCC torture (gcc.c-torture/execute): each test exits 0 or calls abort(). Every file the C compiler
+# builds and runs to 0 must also build and run to 0 as .hn (valid C keeps its exact meaning).
+# Usage: tests/torture.sh <path to gcc/testsuite/gcc.c-torture/execute> [jobs]
+# Get it: git clone --depth 1 --filter=blob:none --sparse https://github.com/gcc-mirror/gcc.git
+#         && git -C gcc sparse-checkout set gcc/testsuite/gcc.c-torture/execute
+cd "$(dirname "$0")/.." || exit 1
+[ -d "$1" ] || { echo "usage: $0 <execute dir> [jobs]"; exit 2; }
+if [ -z "$HN" ]; then HN=$PWD/../handai/build/hn.exe; [ -x "$HN" ] || HN=$PWD/../handai/build/hn; fi
+export HN CC=${CC:-clang}
+tmp=$(mktemp -d); export tmp
+one() {
+  f=$1; b=$(basename "$f" .c); d="$tmp/$b"; mkdir -p "$d"
+  timeout 20 $CC -w -O1 -o "$d/ref.exe" "$f" -lm >/dev/null 2>&1 || { echo "SKIP $b"; return; }
+  timeout 10 "$d/ref.exe" >/dev/null 2>&1 || { echo "SKIP $b"; return; }
+  cp "$f" "$d/$b.hn"; cp "$(dirname "$f")"/*.h "$d/" 2>/dev/null
+  out=$(cd "$d" && CC="$CC -w -O1" timeout 30 "$HN" run "$b.hn" 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then echo "ok   $b"; else echo "FAIL $b (rc $rc): $(echo "$out" | tr -d '\015' | grep -m1 -i 'error\|abort' || echo "$out" | head -1)"; fi
+  rm -rf "$d"
+}
+export -f one
+ls "$1"/*.c | xargs -P "${2:-8}" -I{} sh -c 'one "$@"' _ {} > "$tmp/res"
+sort "$tmp/res" | grep -v '^ok ' | grep -v '^SKIP'
+echo "$(grep -c '^ok ' "$tmp/res") passed, $(grep -c '^FAIL' "$tmp/res") failed, $(grep -c '^SKIP' "$tmp/res") skipped (C compiler refuses or aborts)"
+rm -rf "$tmp"

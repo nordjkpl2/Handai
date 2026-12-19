@@ -1,0 +1,8 @@
+// address of a compound literal kept after the block ends
+#include <stdio.h>
+struct P { int x; }
+int main() {
+    P* p = 0
+    { p = &(P){1}; }
+    printf("%d\n", p->x)
+}

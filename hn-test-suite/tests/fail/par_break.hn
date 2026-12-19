@@ -1,0 +1,8 @@
+// expect-error: 'break' cannot stop iterations that run at the same time
+void f(mut int[] out) {
+    parfor (size_t i = 0; i < out.len; i++) {
+        if (i > 10) break
+        out[i] = 1
+    }
+}
+int main() { return 0 }

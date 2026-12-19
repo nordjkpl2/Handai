@@ -1,0 +1,13 @@
+// expect-error: used after realloc moved the memory
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    int* p = malloc(4)
+    int* old = p
+    p = realloc(p, 400)
+    *old = 1
+    free(p)
+    return 0
+}
+int main() { return 0 }

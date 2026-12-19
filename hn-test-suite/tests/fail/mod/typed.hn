@@ -1,0 +1,4 @@
+void broken() {
+    x = 5
+    x = "five"
+}

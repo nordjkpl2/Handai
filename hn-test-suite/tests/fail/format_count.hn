@@ -1,0 +1,6 @@
+// expect-error: has 2 '{}' but 1 argument(s)
+using <std>
+int main() {
+    print("{} {}\n", 1)
+    return 0
+}

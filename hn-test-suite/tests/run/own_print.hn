@@ -1,0 +1,17 @@
+// a program's own print stays an ordinary C call, even with std and when defined after its use
+#include <stdio.h>
+using <std>
+
+void print(int x);
+
+int main() {
+    int hello = 4
+    print(hello)
+    puts("fim")
+    return 0
+}
+
+void
+print(int x) {
+    printf("%d\n", x);
+}

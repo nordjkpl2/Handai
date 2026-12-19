@@ -1,0 +1,32 @@
+// X-macros: one list expands to an enum, a name table, globals made with ##, and case labels
+#include <stdio.h>
+#define COLORS \
+    X(RED, 1) \
+    X(GREEN, 2) \
+    X(BLUE, 4)
+
+enum Color {
+#define X(n, v) n = v,
+    COLORS
+#undef X
+};
+
+static const char* names[] = {
+#define X(n, v) #n,
+    COLORS
+#undef X
+};
+
+#define X(n, v) int n##_count = v;
+COLORS
+#undef X
+
+int main() {
+    printf("%s %d %d\n", names[1], BLUE, GREEN_count);
+    switch (RED) {
+#define X(n, v) case n: printf(#n "\n"); break;
+    COLORS
+#undef X
+    }
+    return 0;
+}

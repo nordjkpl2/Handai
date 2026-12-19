@@ -1,0 +1,8 @@
+// expect-error: the global 'total' inside parfor
+int total;
+void f(int n) {
+    parfor (int i = 0; i < n; i++) {
+        total += i
+    }
+}
+int main() { return 0 }

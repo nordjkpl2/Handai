@@ -1,0 +1,18 @@
+using <std>
+
+struct Job { int id; int cost; }
+
+struct Queue {
+    int total
+    void send(Job j) { total += j.id * j.cost }
+}
+
+int score(Job j) { return j.id + j.cost }
+
+int main() {
+    q = Queue{0}
+    q.send(2, 10)
+    q.send(Job{3, 1})
+    print("{}\n", q.total)
+    print("{}\n", score(4, 5))
+}

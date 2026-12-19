@@ -1,0 +1,14 @@
+// expect-error: double free: 's.d'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct S { int* d; }
+void destroy(S* s) { free(s->d) }
+int bug() {
+    S s
+    s.d = malloc(4)
+    destroy(&s)
+    destroy(&s)
+    return 0
+}
+int main() { return 0 }

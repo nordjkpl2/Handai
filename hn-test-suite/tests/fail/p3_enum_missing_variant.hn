@@ -1,0 +1,12 @@
+// expect-error: does not handle 'Wire'
+enum Payment { Cash, Card(int last4), Wire(int amount) }
+
+int f(Payment p) {
+    switch (p) {
+        case Cash: return 0
+        case Card(n): return n
+    }
+    return 1
+}
+
+int main() { return f(Cash) }

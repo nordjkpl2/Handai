@@ -1,0 +1,12 @@
+using <std>
+
+int main() {
+    print("a")
+    write("b")
+    print(" c {}\n", 1)
+    print("{}-{}\n", 1, 2)
+    write("100%\n")
+    print("x={} y={}", 3, "s")
+    print("\n")
+    return 0
+}

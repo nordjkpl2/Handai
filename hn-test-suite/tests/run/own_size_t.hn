@@ -1,0 +1,8 @@
+// the program's own size_t, of another width than <stddef.h>'s (c-testsuite 00214)
+extern int printf(const char*, ...)
+typedef unsigned long size_t
+int main() {
+    size_t n = 3
+    printf("%d\n", (int)n)
+    return 0
+}

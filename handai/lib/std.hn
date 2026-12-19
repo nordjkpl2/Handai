@@ -1,0 +1,39 @@
+// <std>: print, write, sort, sort_by. Read by src/module/package.cpp.
+//
+// print/write can't be plain functions: the format is checked and turned into C at compile time.
+// A `#pragma hn` line declares the name and which C does the work:
+//
+//   #pragma hn format NAME support="file.h" text=F values=G [start=H] [sync=S] [bare] [keeps-c]
+//       NAME("no placeholders") -> F(text, length);  NAME("x = {}", x) -> G("x = %d", x)
+//       start: runs at the top of main.  sync: runs before a C call that blocks.
+//       bare: works without quotes.  keeps-c: C has the name too, ours only with a string literal first.
+//   #pragma hn waits NAME [calls="f g"] [args="x y"]   which C calls block (NAME's sync goes first)
+//   #pragma hn refuse NAME [bare] "message"            calling NAME is a compile error
+//   #pragma hn sort NAME support="file.h" define=M [by]
+//       NAME(xs) uses M(name, type, less); with `by`, NAME(xs, (a, b) => cond)
+//
+// Normal functions can go here too; only the ones a program calls get copied.
+
+// print: text with no values goes to hn_print, text with values to C `printf` (<stdio.h>).
+#pragma hn format print support="std/print.h" text=hn_print values=printf start=hn_init sync=hn_sync bare
+
+// print is buffered: it is flushed before input, sleep, child processes and writes that go around stdout.
+// C and POSIX: input, errors and sockets.
+#pragma hn waits print calls="scanf getchar gets_s read write perror accept recv recvfrom select poll"
+// Child processes: they write to the same terminal.
+#pragma hn waits print calls="system popen fork execl execlp execv execvp execve wait waitpid"
+// Sleeping, and leaving without the usual flush at exit.
+#pragma hn waits print calls="sleep usleep nanosleep thrd_sleep pause _exit _Exit quick_exit"
+// Windows names, and any call that is given stdin or stderr.
+#pragma hn waits print calls="Sleep getch _getch _popen" args="stdin stderr"
+
+// write: goes straight to the OS. `keeps-c` leaves POSIX `write(fd, buf, n)` of <unistd.h> as it is.
+#pragma hn format write support="std/write.h" text=hn_write values=hn_writef keeps-c
+
+// sort(xs) orders numbers from small to large; sort_by(xs, (a, b) => a.age < b.age) takes the order. In place, not
+// stable. xs is a slice or an array.
+#pragma hn sort sort support="std/sort.h" define=HN_SORT
+#pragma hn sort sort_by support="std/sort.h" define=HN_SORT by
+
+// println does not exist: this makes calling it a clear compile error.
+#pragma hn refuse println bare "there is no println: use print, with \n for a new line"

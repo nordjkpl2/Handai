@@ -1,0 +1,7 @@
+// expect-error: a plain 'break' in a macro block
+#define EACH(i) for (int i = 0; i < 2; i++)
+int main() {
+    a = owned(1)
+    EACH(i) { if (i) break }
+    return *a
+}

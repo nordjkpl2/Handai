@@ -1,0 +1,12 @@
+// stored in a global array, freed, read through the array
+#include <stdio.h>
+#include <stdlib.h>
+int* tab[10]
+void keep(int i, int* p) { tab[i] = p }
+int main() {
+    int* p = malloc(sizeof(int))
+    *p = 1
+    keep(0, p)
+    free(p)
+    printf("%d\n", *tab[0])
+}

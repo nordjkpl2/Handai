@@ -1,0 +1,89 @@
+// C++ passes through: whatever hn can't read goes to the C++ compiler untouched, and the rest is still hn.
+using <std>
+#include <algorithm>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <stdlib.h>
+
+namespace shapes {
+    struct Shape {
+        virtual ~Shape() = default;
+        virtual double area() const = 0;
+    };
+}
+
+class Square : public shapes::Shape {
+    double side;
+public:
+    explicit Square(double s) : side(s) {}
+    double area() const override { return side * side; }
+};
+
+template <typename T>
+T largest(const std::vector<T>& v) { return *std::max_element(v.begin(), v.end()); }
+
+struct Point { int x; int y; };
+
+int sum(const std::vector<int>& v) {
+    total = 0
+    for (x : v) total += x
+    return total
+}
+
+void check(int n) {
+    if (n < 0) throw std::runtime_error("negative");
+}
+
+int main() {
+    std::vector<int> v = {3, 1, 2}
+    v.push_back(10)
+    std::sort(v.begin(), v.end())
+    n = v.size()
+    print("{} {} {}\n", n, sum(v), largest(v))
+
+    std::string name = "han"
+    name += "dainan"
+    longer = name + "!"
+    print("{} {}\n", longer, name.size())
+
+    std::map<std::string, int> ages
+    ages["ana"] = 30
+    ages["bo"] = 25
+    for (auto& [key, age] : ages) printf("%s %d\n", key.c_str(), age);
+    for (auto& [key, age] : ages) age += 0;  // the same names again: they belong to the loop
+
+    std::unique_ptr<shapes::Shape> s = std::make_unique<Square>(3.0)
+    area = s->area()
+    print("{}\n", area)
+
+    limit = 2
+    above = std::count_if(v.begin(), v.end(), [&](int x) { return x > limit; })
+    print("{}\n", above)
+
+    try {
+        check(-1)
+    } catch (const std::exception& e) {
+        print("caught {}\n", e.what())
+    }
+
+    int* raw = new int[4]
+    raw[0] = 7
+    p = new Point{1, 2}
+    print("{} {} {}\n", raw[0], p->x + p->y, static_cast<int>(2.9))
+    delete p
+    delete[] raw
+
+    // C's habits still work in a C++ program
+    int* c = malloc(2 * sizeof(int))
+    c[1] = 5
+    Point q = {c[1], 6}
+    print("{} {}\n", q.x, q.y)
+    free(c)
+
+    std::cout << "done" << std::endl
+    return 0
+}

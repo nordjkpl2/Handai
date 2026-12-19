@@ -1,0 +1,12 @@
+// expect-error: has 1 field(s), the case names 2
+enum Payment { Cash, Card(int last4) }
+
+int f(Payment p) {
+    switch (p) {
+        case Cash: return 0
+        case Card(a, b): return a
+    }
+    return 1
+}
+
+int main() { return f(Cash) }

@@ -1,0 +1,76 @@
+// C++: owned<T> and defer are released on every way out, a thrown exception included.
+using <std>
+include <stdexcept><stdio.h>
+
+class Noisy {
+public:
+    int n;
+    explicit Noisy(int v) : n(v) {}
+    Noisy(const Noisy& o) : n(o.n) {}
+    ~Noisy() { if (n == 7) puts("seven destroyed"); }
+};
+
+void say(const char* s) { puts(s) }
+
+void boom(int x) { if (x) throw std::runtime_error("boom"); }
+
+void scoped(int x) {
+    defer say("first defer")
+    a = owned(1)
+    defer printf("second defer sees %d\n", *a)
+    b = owned(2)
+    boom(x)
+    print("no throw {}\n", *a + *b)
+}
+
+void eat(owned<int> v, int x) {
+    keep = v
+    boom(x)
+    print("ate {}\n", *keep)
+}
+
+owned<int> make(int x) {
+    v = owned(x)
+    boom(x > 5)
+    return v
+}
+
+void paths(int x) {
+    a = owned(x)
+    if (x % 2) eat(a, x > 2)
+    else print("kept {}\n", *a)
+    b = owned(10)
+    b = make(x)
+    for (c = owned(0); *c < 2; (*c)++) boom(x == 4)
+    print("end {}\n", *b)
+}
+
+void early(int x) {
+    defer say("early defer")
+    outer: for (i = 0; i < 3; i++) {
+        t = owned(i)
+        if (*t == 0) continue outer
+        defer say("loop defer")
+        if (*t == x) break outer
+        boom(*t == 2)
+    }
+}
+
+void object() {
+    owned<Noisy> n = owned(Noisy(7))
+    print("noisy {}\n", n.n)
+    boom(1)
+}
+
+int main() {
+    for (x = 0; x < 2; x++) {
+        try { scoped(x) } catch (const std::exception& e) { print("caught {}\n", e.what()) }
+    }
+    for (x = 0; x < 7; x++) {
+        try { paths(x) } catch (const std::exception& e) { print("caught {} at {}\n", e.what(), x) }
+    }
+    try { early(1) } catch (const std::exception& e) { print("caught\n") }
+    try { early(9) } catch (const std::exception& e) { print("caught\n") }
+    try { object() } catch (const std::exception& e) { print("caught noisy\n") }
+    return 0
+}

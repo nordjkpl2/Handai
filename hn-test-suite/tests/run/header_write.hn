@@ -1,0 +1,11 @@
+// A header declares `write`: without `using <std>` it stays the C function, not unquoted text.
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
+
+int main(void) {
+    write(1, "abc", 3);
+    return 0;
+}

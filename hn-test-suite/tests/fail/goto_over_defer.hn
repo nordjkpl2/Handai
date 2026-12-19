@@ -1,0 +1,7 @@
+// expect-error: jumps over a defer
+using <std>
+int main() {
+again:
+    defer print("bye")
+    goto again
+}

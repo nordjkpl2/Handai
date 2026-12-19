@@ -1,0 +1,2 @@
+using <std>
+void hello() { print("hi") }

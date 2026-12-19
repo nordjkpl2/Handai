@@ -1,0 +1,10 @@
+// expect-error: outlives it
+using <std>
+
+struct Buf { int n; int data[4] }
+int[] g
+void set() {
+    int v[2] = {1, 2}
+    g = v
+}
+int main() { set(); print("{}\n", g[0]) }

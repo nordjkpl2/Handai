@@ -1,0 +1,1 @@
+int nine(void) { return geo_square(3) }

@@ -1,0 +1,10 @@
+// two threads write the same variable
+#include <thread>
+int main() {
+    n = 0
+    std::thread a([&] { n++; })
+    std::thread b([&] { n++; })
+    a.join()
+    b.join()
+    return n
+}

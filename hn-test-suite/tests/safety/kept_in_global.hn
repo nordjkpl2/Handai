@@ -1,0 +1,8 @@
+// a function keeps the address in a global
+#include <stdio.h>
+int* g
+void keep(int* p) { g = p }
+int main() {
+    { int x = 5; keep(&x); }
+    printf("%d\n", *g)
+}

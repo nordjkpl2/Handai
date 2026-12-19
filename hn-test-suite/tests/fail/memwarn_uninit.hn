@@ -1,0 +1,9 @@
+// expect-error: 'x' is used before it gets a value
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    int x
+    return x
+}
+int main() { return 0 }

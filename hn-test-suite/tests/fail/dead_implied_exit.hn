@@ -1,0 +1,7 @@
+// expect-warning: is always false here (len is at most 10)
+int f(int len) {
+    if (len > 10) return -1
+    if (len > 20) return -2
+    return len
+}
+int main() { return f(3) == 3 ? 0 : 1 }

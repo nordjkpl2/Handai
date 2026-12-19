@@ -1,0 +1,10 @@
+// expect-error: use of moved value 'p'
+using <std>
+
+void eat(take owned<int> p) { print("{}", *p) }
+
+int main() {
+    p = owned(1)
+    defer print("{}", *p)
+    eat(p)
+}

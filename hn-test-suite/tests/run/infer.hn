@@ -1,0 +1,23 @@
+using <std>
+
+// x = 5 is exactly `int x = 5`; explicit types and C scoping still work
+int main() {
+    x = 5
+    y = 2.5
+    z = 7LL
+    name = "handainan"
+    const k = 3
+    int w = 10; w += k
+    print("{} {} {} {} {} {}\n", x, y, z, name, k, w)
+
+    // assigns (does not redeclare) when the name already exists
+    x = x + 1
+    print("x = {}\n", x)
+
+    // a new name in an inner scope shadows nothing; it's simply a new variable
+    if (x > 5) {
+        inner = 100
+        print("inner = {}\n", inner)
+    }
+    return 0
+}

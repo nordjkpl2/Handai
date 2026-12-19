@@ -1,0 +1,3 @@
+// expect-error: mod/script.hn:2:1: error: code outside functions only runs in the file you build
+using "mod/script.hn"
+int main() { return 0 }

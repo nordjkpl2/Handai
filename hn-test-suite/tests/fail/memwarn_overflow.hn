@@ -1,0 +1,10 @@
+// expect-warning: strcpy() uses 16 bytes here, but the memory has 4
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    char buf[4]
+    strcpy(buf, "too long for it")
+    return buf[0]
+}
+int main() { return 0 }

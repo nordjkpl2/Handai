@@ -1,0 +1,6 @@
+// expect-warning: 'uint8_t' is from <stdint.h>: hn added it
+// a standard type name brings its header like a function does
+int main() {
+    uint8_t b = 3
+    return b - 3
+}

@@ -1,0 +1,110 @@
+using <std>
+
+struct Buf { int n; int data[4] }
+
+void eat(owned<Buf> b) { other = b
+    print("ate {}\n", other.n) }
+
+int early(int x) {
+    b = owned(Buf{x})
+    if (x > 2) return b.n * 10
+    c = owned(Buf{x + 1})
+    if (x > 0) return b.n + c.n
+    return -1
+}
+
+void maybe(int x) {
+    b = owned(Buf{x})
+    if (x) {
+        eat(b)
+    }
+    print("after {}\n", x)
+}
+
+void maybe2(int x) {
+    b = owned(Buf{x})
+    if (x) {
+        print("keep {}\n", b.n)
+    } else {
+        eat(b)
+    }
+}
+
+void loops(int n) {
+    total = owned(0)
+    for (i = 0; i < n; i++) {
+        t = owned(i)
+        if (*t == 1) continue
+        if (*t == 4) break
+        *total += *t
+    }
+    print("total {}\n", *total)
+
+    k = 0
+    while (k < 3) {
+        u = owned(Buf{k})
+        eat(u)
+        k++
+    }
+
+    m = owned(0)
+    do { m = owned(*m + 1) } while (*m < 5)
+    print("m {}\n", *m)
+}
+
+void again() {
+    a = owned(Buf{1})
+    for (i = 0; i < 3; i++) {
+        eat(a)
+        a = owned(Buf{i + 10})
+    }
+}
+
+sw(int x) {
+    s = owned(Buf{x})
+    switch (x) {
+        case 0: print("zero {}\n", s.n); break
+        case 1: {
+            inner = owned(100)
+            print("one {}\n", *inner)
+            break
+        }
+        default: return
+    }
+    print("end sw {}\n", s.n)
+}
+
+forinit() {
+    for (p = owned(0); *p < 3; (*p)++) print("p {}\n", *p)
+}
+
+borrows() {
+    b = owned(Buf{2})
+    int[] s = b.data[0:b.n]
+    s[0] = 11
+    s[1] = 22
+    int* raw = &b.n
+    moved = b
+    print("{} {} {}\n", s[0], s[1], *raw)
+    {
+        z = owned(Buf{9})
+        int* q = &z.n
+        print("{}\n", *q)
+    }
+    print("done {}\n", moved.n)
+}
+
+int main{
+    print("{} {} {}\n", early(0), early(1), early(3))
+    maybe(0)
+    maybe(1)
+    maybe2(0)
+    maybe2(1)
+    loops(6)
+    again()
+    sw(0)
+    sw(1)
+    sw(2)
+    forinit()
+    borrows()
+}

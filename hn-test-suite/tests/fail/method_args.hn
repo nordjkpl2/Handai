@@ -1,0 +1,10 @@
+// expect-error: takes 1 argument(s), got 0
+struct P {
+    int x
+    void set(int v) { x = v }
+}
+int main() {
+    P p = {0}
+    p.set()
+    return p.x
+}

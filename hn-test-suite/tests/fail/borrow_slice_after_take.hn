@@ -1,0 +1,11 @@
+// expect-error: was moved away
+using <std>
+
+struct Buf { int n; int data[4] }
+void consume(take owned<Buf> b) {}
+int main() {
+    b = owned(Buf{1})
+    int[] s = b.data
+    consume(b)
+    print("{}\n", s[0])
+}

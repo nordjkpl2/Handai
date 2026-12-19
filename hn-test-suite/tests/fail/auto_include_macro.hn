@@ -1,0 +1,7 @@
+// expect-warning: 'INT_MAX' is from <limits.h>: hn added it
+// with some #include present, a value macro of another header still comes in
+#include <stdio.h>
+int main() {
+    printf("%d\n", INT_MAX > 0)
+    return 0
+}

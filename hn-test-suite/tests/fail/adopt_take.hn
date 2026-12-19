@@ -1,0 +1,8 @@
+// expect-error: this value is freed by drop, so it can only be lent
+#include <stdlib.h>
+void drop(int* p) { free(p) }
+void eat(take owned<int> p) { free(NULL) }
+int main() {
+    p = owned((int*)malloc(4), drop)
+    eat(p)
+}

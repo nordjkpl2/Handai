@@ -1,0 +1,9 @@
+// expect-error: no longer exists
+int main() {
+    int* p = 0
+    {
+        arena a(64)
+        p = a.new(5)
+    }
+    return *p
+}

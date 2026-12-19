@@ -1,0 +1,30 @@
+// C23 code the C compiler rejects under its default standard. hn notices and asks for C23 itself, no flag needed.
+using <std>
+#include <stdarg.h>
+#include <stddef.h>
+
+thread_local int counter = 3
+
+int first(...) {
+    va_list ap
+    va_start(ap)
+    int v = va_arg(ap, int)
+    va_end(ap)
+    return v
+}
+
+int sign(int x) {
+    if (x > 0) return 1
+    if (x < 0) return -1
+    unreachable()
+}
+
+int main() {
+    alignas(64) char line[64]
+    line[0] = 7
+    int a = first(9)
+    int s = sign(a)
+    int l = line[0]
+    print("{} {} {} {}\n", counter, a, s, l)
+    return 0
+}

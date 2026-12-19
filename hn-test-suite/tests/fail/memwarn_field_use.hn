@@ -1,0 +1,12 @@
+// expect-error: 'b.d' is used after free
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct B { int* d; }
+int bug() {
+    B b
+    b.d = malloc(4)
+    free(b.d)
+    return *b.d
+}
+int main() { return 0 }

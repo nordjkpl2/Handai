@@ -1,0 +1,6 @@
+// expect-error: '->' needs a pointer
+struct P { int x; }
+int main() {
+    P p = {1}
+    return p->x
+}

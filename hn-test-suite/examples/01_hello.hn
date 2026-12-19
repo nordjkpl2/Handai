@@ -1,0 +1,8 @@
+using <std>
+
+extern "C" int getpid()
+
+print(hello from handainan, pid {getpid()}\n)   // code at the top level becomes main
+
+// Cost: print becomes a buffered write, with no allocation and no runtime to start.
+// getpid() is an ordinary C call in the generated code, so there is no glue.

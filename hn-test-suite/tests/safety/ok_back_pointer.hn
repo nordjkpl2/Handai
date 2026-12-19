@@ -1,0 +1,14 @@
+// correct: a list whose nodes point back
+#include <stdlib.h>
+struct Node { Node* prev; Node* next; int v; }
+int main() {
+    Node* a = calloc(1, sizeof(Node))
+    Node* b = calloc(1, sizeof(Node))
+    a->next = b
+    b->prev = a
+    b->v = 1
+    int r = a->next->prev->next->v
+    free(b)
+    free(a)
+    return r - 1
+}

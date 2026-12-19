@@ -1,0 +1,9 @@
+// expect-error: is moved inside a loop
+using <std>
+
+struct Buf { int n; int data[4] }
+void consume(take owned<Buf> b) {}
+int main() {
+    b = owned(Buf{1})
+    for (i = 0; i < 3; i++) consume(b)
+}

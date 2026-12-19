@@ -1,0 +1,10 @@
+// expect-warning: never freed
+#include <stdio.h>
+#include <stdlib.h>
+int main() {
+    int* p = malloc(4 * sizeof(int))
+    if (!p) return 1
+    p[0] = 1
+    printf("%d\n", p[0])
+    return 0
+}

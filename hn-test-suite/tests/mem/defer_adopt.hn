@@ -1,0 +1,95 @@
+// With `owned(ptr, f)`, f runs after the last use on every path; `defer` runs on every way out.
+// Nothing may leak.
+using <std>
+#include <stdlib.h>
+
+struct Counter { int hits }
+
+Counter* counter_new(int at) {
+    Counter* c = malloc(sizeof(Counter))
+    c->hits = at
+    return c
+}
+void counter_free(Counter* c) {
+    print("free {}\n", c->hits)
+    free(c)
+}
+void counter_hit(Counter* c) { c->hits++ }
+Counter* nothing() { return NULL }
+int peek(owned<Counter> c) { return c.hits }
+
+void lend() {
+    c = owned(counter_new(1), counter_free)
+    counter_hit(c.ptr())
+    print("lent {} {}\n", peek(c), c.hits)
+    print("after the last use\n")
+}
+
+int early(int x) {
+    c = owned(counter_new(10 + x), counter_free)
+    if (x) return c.hits
+    c.hits = 20
+    return c.hits
+}
+
+void again() {
+    c = owned(counter_new(30), counter_free)
+    for (i = 0; i < 2; i++) c = owned(counter_new(31 + i), counter_free)
+    moved = c
+    print("moved {}\n", moved.hits)
+}
+
+void none() {
+    c = owned(nothing(), counter_free)
+    if (!c) print("nothing to free\n")
+}
+
+void typed() {
+    owned<Counter> c = owned(counter_new(40), counter_free)
+    owned<char> text = owned(malloc(8), free)
+    *text = 'a'
+    print("typed {} {}\n", c.hits, *text)
+}
+
+void deferred(int n) {
+    p = owned(5)
+    int* raw = malloc(sizeof(int))
+    defer free(raw)
+    defer print("deferred sees {}\n", *p)
+    *raw = n
+    for (i = 0; i < n; i++) {
+        t = owned(i)
+        int* q = malloc(sizeof(int))
+        defer {
+            free(q)
+            print("drop {}\n", *t)
+        }
+        *q = i
+        if (i == 1) continue
+        if (i == 2) break
+    }
+    if (*raw > 100) return
+    print("raw {}\n", *raw)
+}
+
+void deferred_param(take owned<Counter> c) {
+    defer print("param {}\n", c.hits)
+    print("in param\n")
+}
+
+int main() {
+    lend()
+    e1 = early(1)  // separate: argument order is unspecified in C
+    e0 = early(0)
+    print("{} {}\n", e1, e0)
+    again()
+    none()
+    typed()
+    deferred(3)
+    deferred(200)
+    deferred_param(owned_counter())
+}
+
+owned<Counter> owned_counter() {
+    return owned((Counter){50})
+}

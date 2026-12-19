@@ -1,0 +1,10 @@
+// freed through a function pointer
+#include <stdio.h>
+#include <stdlib.h>
+int main() {
+    void (*release)(void*) = free
+    int* p = malloc(sizeof(int))
+    *p = 2
+    release(p)
+    printf("%d\n", *p)
+}

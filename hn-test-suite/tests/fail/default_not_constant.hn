@@ -1,0 +1,4 @@
+// expect-error: a default argument must be a constant
+int n = 3
+int f(int a = n) { return a }
+int main() { return f() }

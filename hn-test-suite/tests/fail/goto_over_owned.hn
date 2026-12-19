@@ -1,0 +1,8 @@
+// expect-error: jumps over an owned<T> declaration
+using <std>
+int main() {
+    goto end
+    b = owned(1)
+end:
+    return 0
+}

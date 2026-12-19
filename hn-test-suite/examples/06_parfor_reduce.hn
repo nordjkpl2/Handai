@@ -1,0 +1,23 @@
+using <std><par>
+
+void square_all(float[] input, mut float[] out) {
+    assert(input.len == out.len)
+    parfor (size_t i = 0; i < input.len; i++) {   // iteration i writes only out[i], and the checker proves no two overlap
+        out[i] = input[i] * input[i]
+}}
+
+long long sum(long long[] xs) {
+    return par.reduce(xs, 0, (a, b) => a + b)     // + is associative, so each core sums a chunk and the partial sums are added at the end
+}
+
+main {
+    align(64) vec<float> data
+    for (i : 0..10000000) data.push((float)i)
+    vec<float> out(data.len)
+    square_all(data, out)
+}
+
+// What gets rejected: writing to a shared variable inside parfor (see reject/data_race.hn).
+// Cost: chunk size comes from the cache size and the core count, and work stealing only
+// kicks in when chunks finish unevenly. Inputs below a measured threshold run on one
+// thread, so small calls never pay for waking the pool. Each chunk can still be vectorized.

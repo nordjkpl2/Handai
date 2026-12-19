@@ -1,0 +1,8 @@
+// EXPECTED: compile error E0101 at line 8
+//   use of moved value `job`; it was moved into the queue by `send` at line 7
+
+int main{
+    (tx, rx) = chan<Job>(8)
+    job = Job{ .id = 1 } tx.send(job)
+    print("{}\n", job.id) return 0
+}

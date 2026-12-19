@@ -1,0 +1,11 @@
+// expect-warning: never freed on the way out
+#include <stdio.h>
+#include <stdlib.h>
+int f(int x) {
+    char* p = malloc(16)
+    if (!p) return -1
+    if (x) return 1
+    free(p)
+    return 0
+}
+int main() { return f(0) }

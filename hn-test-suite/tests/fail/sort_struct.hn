@@ -1,0 +1,7 @@
+// expect-error: sort orders numbers
+using <std>
+struct P { int a }
+int main() {
+    P ps[2] = {{2}, {1}}
+    sort(ps)
+}

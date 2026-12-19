@@ -1,0 +1,25 @@
+// Struct without typedef, `T{...}`, `p = {...}`, short type names, `for`/`switch` without parens; C form unchanged.
+using <std>
+
+struct Point { int x; int y; }
+
+Point add(Point a, Point b) { return Point{a.x + b.x, a.y + b.y} }
+
+int main() {
+    Point p = {1, 2}
+    p = {p.y, 5}
+    q = add(p, Point{10, 20})
+    i32 a = -3
+    u8 b = 255
+    u64 c = 1ULL << 40
+    f64 d = 0.5
+    usize n = sizeof(Point)
+    print({q.x} {q.y} {a} {b} {c} {d} {n}\n)
+    for i = 0; i < 2; i++ { print({i}\n) }
+    for x : 0..2 { print(r{x}\n) }
+    for (int j = 0; j < 1; j++) print(c{j}\n)
+    switch a { case -3: print(neg\n); break; default: break }
+    switch (b) { default: print(d\n) }
+    int u8x = 1, i32 = 2  // short names stay usable as C names
+    print({u8x + i32}\n)
+}

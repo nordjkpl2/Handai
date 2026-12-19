@@ -1,0 +1,6 @@
+// expect-warning: 'sort' is from package <std>: hn added it
+using "mod/printer.hn"
+int main() {
+    int xs[2] = {2, 1}
+    sort(xs)
+}

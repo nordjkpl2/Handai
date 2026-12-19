@@ -1,0 +1,4 @@
+// expect-error: 'geo_square' is defined both by your program and by <geo>, which uses it
+using <geo>
+int geo_square(int v) { return v }
+int main() { return geo_norm2(Vec{1, 2}) }

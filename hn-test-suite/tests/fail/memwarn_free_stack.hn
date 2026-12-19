@@ -1,0 +1,11 @@
+// expect-error: which points at 'x'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    int x = 1
+    int* p = &x
+    free(p)
+    return 0
+}
+int main() { return 0 }

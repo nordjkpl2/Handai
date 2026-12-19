@@ -1,0 +1,49 @@
+// Things declared in headers: C values can seed inference and print with {}, and header structs expose their members.
+using <std>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define TWICE(x) ((x) + (x))  // a macro: only the C compiler knows what it gives
+#define LIMIT 40
+
+int main() {
+    n = strlen("hello")
+    a = atoi("42")
+    d = atof("2.5")
+    copy = strdup("text")
+    root = strchr(copy, 'x')
+    print("{} {} {} {} {}\n", n, a, d, copy, root)
+
+    q = div(17, 5)
+    print("{} {} {}\n", q.quot, q.rem, toupper('a'))
+
+    time_t zero = 0
+    when = gmtime(&zero)
+    print("{} {}\n", when->tm_year + 1900, when->tm_mday)
+
+    biggest = INT_MAX
+    small = LIMIT
+    last = (size_t)-1
+    print("{} {} {}\n", biggest, small, last > 0)
+
+    m = TWICE(21)
+    half = TWICE(0.25)
+    print("{} {} {} {}\n", m, half, TWICE(3), m + 1)
+
+    // a name only a header has is that variable, as in C
+    errno = 0
+    value = strtol("99999999999999999999", NULL, 10)
+    print("{}\n", errno != 0 && value == LONG_MAX)
+
+    printf("%d\n", rand() >= 0 && RAND_MAX > 0 && EOF < 0)
+    out = stdout
+    fputs("done\n", out)
+    free(copy)
+    return 0
+}

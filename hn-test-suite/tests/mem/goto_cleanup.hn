@@ -1,0 +1,35 @@
+// goto out of blocks frees the owned<T> values and runs the defers it leaves; the classic `goto fail`.
+using <std>
+
+int work(int x) {
+    defer print("outer defer {}\n", x)
+    a = owned(x)
+    for (i = 0; i < 3; i++) {
+        b = owned(i)
+        defer print("loop defer {}\n", *b)
+        if (*b == x) goto fail
+    }
+    print("done {}\n", *a)
+    return 0
+fail:
+    print("fail {}\n", *a)
+    return 1
+}
+
+int retry() {
+    n = 0
+again:
+    {
+        t = owned(n)
+        n++
+        if (*t < 2) goto again
+    }
+    return n
+}
+
+int main() {
+    work(1)
+    work(5)
+    print("retry {}\n", retry())
+    return 0
+}

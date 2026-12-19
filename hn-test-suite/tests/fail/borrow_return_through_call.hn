@@ -1,0 +1,10 @@
+// expect-error: points into 'v', which is gone
+using <std>
+
+struct Buf { int n; int data[4] }
+int[] head(int[] xs) { return xs[0:1] }
+int[] bad() {
+    int v[4] = {1, 2, 3, 4}
+    return head(v)
+}
+int main() { print("{}\n", bad()[0]) }

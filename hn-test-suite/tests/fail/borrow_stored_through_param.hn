@@ -1,0 +1,13 @@
+// expect-error: points into 'v', which is gone
+using <std>
+
+struct Buf { int n; int data[4] }
+struct Holder { int[] s }
+void fill(Holder* h, int[] xs) { h->s = xs }
+int[] bad() {
+    Holder h = {}
+    int v[2] = {1, 2}
+    fill(&h, v)
+    return h.s
+}
+int main() { print("{}\n", bad()[0]) }

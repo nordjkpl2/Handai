@@ -1,0 +1,20 @@
+// `if`/`while` without parens; C form unchanged.
+using <std>
+
+int f(int *buf) {
+    if !buf return -2
+    defer print(out\n)
+    n = 3
+    while n > 0 { print({n}\n); n-- }
+    if *buf > 5 && n == 0 { return 1 } else if (*buf == 1) return 7
+    return 0
+}
+
+int main() {
+    x = 9
+    print({f(0)}\n)
+    print({f(&x)}\n)
+    x = 1
+    print({f(&x)}\n)
+    if (x) print(c\n)
+}

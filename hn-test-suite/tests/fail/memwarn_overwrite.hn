@@ -1,0 +1,8 @@
+// expect-warning: is lost here
+#include <stdio.h>
+#include <stdlib.h>
+int main() {
+    char* p = malloc(8)
+    p = malloc(16)
+    free(p)
+}

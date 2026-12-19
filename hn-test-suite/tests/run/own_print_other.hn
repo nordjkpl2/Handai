@@ -1,0 +1,8 @@
+// without `using`, the program's own print (from another file) is called, with no <std> and no warning
+using "mod/own_print_other.hn"
+
+int main() {
+    int v = 7
+    print(v)
+    return 0
+}

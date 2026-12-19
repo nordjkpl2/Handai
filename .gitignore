@@ -1,0 +1,23 @@
+// the the gitignore
+// Noueloa/Haidainan
+#project
+vsbuild/
+bench/lang
+bench/
+.private/
+.cache/
+build/
+.build
+.private
+.cache
+#desktop
+desktop.ini
+*.ini
+#if ia
+CLAUDE.md
+../CLAUDE.md
+claude.md
+Claude.md
+*.claude
+.claude/
+CODEX.md

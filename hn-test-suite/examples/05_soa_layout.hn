@@ -1,0 +1,27 @@
+using <std>
+
+soa struct Particle { float x; float y; float vx; float vy; }   // stored as four parallel arrays
+
+void step(mut vec<Particle> ps, float dt) {
+    vector for (p : ps) {           // if the compiler can't vectorize this loop, the build fails and says why
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+    }
+}
+
+float energy(vec<Particle> ps) {
+    float e = 0
+    vector for (p : ps) e += p.vx * p.vx + p.vy * p.vy   // sums may be reordered; write `strict` to keep IEEE order
+    return e
+}
+
+main {
+    align(64) vec<Particle> ps
+    for (i : 0..100000) ps.push({ 0, 0, 1, 2 })
+    for (n : 0..1000) step(ps, 0.016f)
+}
+
+// Cost: energy() loads only vx and vy, 8 bytes per particle instead of 16, from
+// contiguous aligned columns. `p` is an index into each column rather than a copy, so the
+// code reads like an array of structs and runs like a struct of arrays.
+// To compare the two layouts, delete `soa` and leave the rest alone.

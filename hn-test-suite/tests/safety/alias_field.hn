@@ -1,0 +1,13 @@
+// freed through one alias, read through another
+#include <stdio.h>
+#include <stdlib.h>
+struct S { int* d; }
+int main() {
+    S* p = malloc(sizeof(S))
+    p->d = malloc(sizeof(int))
+    *p->d = 1
+    S* q = p
+    free(p->d)
+    printf("%d\n", *q->d)
+    free(p)
+}

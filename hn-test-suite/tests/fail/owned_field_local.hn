@@ -1,0 +1,5 @@
+// expect-error: an owned<T> field goes in a named struct at file level
+int main() {
+    struct L { owned<int> a; }
+    return 0
+}

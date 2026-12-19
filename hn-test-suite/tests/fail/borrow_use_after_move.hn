@@ -1,0 +1,10 @@
+// expect-error: use of moved value
+using <std>
+
+struct Buf { int n; int data[4] }
+void consume(take owned<Buf> b) {}
+int main() {
+    b = owned(Buf{1})
+    consume(b)
+    print("{}\n", b.n)
+}

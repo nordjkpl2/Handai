@@ -1,0 +1,7 @@
+// address kept after the block ends
+#include <stdio.h>
+int main() {
+    int* p = 0
+    { int x = 5; p = &x; }
+    printf("%d\n", *p)
+}

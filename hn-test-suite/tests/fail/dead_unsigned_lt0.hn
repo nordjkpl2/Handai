@@ -1,0 +1,6 @@
+// expect-warning: is always false: the value is unsigned
+unsigned int count(unsigned int len) {
+    if (len < 0) return 0
+    return len
+}
+int main() { return count(2) == 2 ? 0 : 1 }

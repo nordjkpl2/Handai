@@ -1,0 +1,3 @@
+// expect-warning: 'print' is from package <std>: hn added it
+using <std>"mod/unquoted.hn"
+unquoted()

@@ -1,0 +1,10 @@
+// expect-warning: goes up to 4, outside 'a'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    int a[4] = {0}
+    for (int i = 0; i <= 4; i++) a[i] = i
+    return a[0]
+}
+int main() { return 0 }

@@ -1,0 +1,9 @@
+// expect-error: #if around an owned<T>, a defer or a jump
+#define FAST 1
+int main() {
+    a = owned(1)
+#if FAST
+    *a = 2
+#endif
+    return 0
+}

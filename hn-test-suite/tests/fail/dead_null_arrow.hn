@@ -1,0 +1,8 @@
+// expect-warning: tests 'n' for null after it was already used
+struct Node { int v; struct Node* next; };
+int f(struct Node* n) {
+    n->v = 1
+    if (!n) return 0
+    return n->v
+}
+int main() { struct Node a = {0, 0}; return f(&a) == 1 ? 0 : 1 }

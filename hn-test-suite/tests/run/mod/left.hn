@@ -1,0 +1,14 @@
+using <std>
+using "right.hn"
+
+static int calls = 100
+static int step(int v) { return v + 1 }
+
+typedef struct { int w; } Size
+
+struct Pair { Size a; Leaf leaf; Right r; }
+
+int left_run() {
+    calls = step(calls)
+    return calls
+}

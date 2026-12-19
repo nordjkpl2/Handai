@@ -1,0 +1,31 @@
+using <std>
+
+struct Stats {
+    int count
+    int sum
+    void add(int[] values) {
+        for (v : values) {
+            count += 1
+            sum += v
+        }
+    }
+    int average(int when_empty = -1) { return count ? sum / count : when_empty }
+}
+
+int measure(int[] values) {
+    s = owned((Stats){0, 0})
+    s.add(values)
+    return s.average()
+}
+
+int main() {
+    int data[4] = {2, 4, 6, 8}
+    for (i : data) {
+        copy = owned(i)
+        *copy += 1
+        print("{} ", *copy)
+    }
+    print(\n)
+    print("{} {}\n", measure(data), measure(data[:0]))
+    return 0
+}

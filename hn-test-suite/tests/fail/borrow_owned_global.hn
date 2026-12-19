@@ -1,0 +1,6 @@
+// expect-error: must be a local variable
+using <std>
+
+struct Buf { int n; int data[4] }
+owned<Buf> g = owned(Buf{1})
+int main() { return 0 }

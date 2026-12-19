@@ -1,0 +1,9 @@
+using "pong.hn"
+
+struct Ball { int hops }
+
+int ping(Ball b) {
+    if (b.hops <= 0) return 0
+    b.hops--
+    return 1 + pong(b)
+}

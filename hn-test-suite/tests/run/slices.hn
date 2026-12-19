@@ -1,0 +1,41 @@
+using <std>
+
+int sum(int[] xs) {
+    total = 0
+    for (int i = 0; i < xs.len; i++) total += xs[i]
+    return total
+}
+
+int[] tail(int[] xs) {
+    return xs[1:]
+}
+
+struct Buf { int[] data; int used }
+
+int main() {
+    int a[5] = {1, 2, 3, 4, 5}
+    int[] s = a
+    print("{} {}\n", s.len, sum(s))
+    print("{}\n", sum(a))
+    print("{}\n", sum(a[1:3]))
+    print("{}\n", sum(tail(s)))
+    print("{} {}\n", sum(s[:2]), sum(s[:]))
+    s[0] = 100
+    print("{}\n", a[0])
+    int* p = a
+    int[] q = p[2:5]
+    int[] m = a[:2], n = a[3:], k = q
+    print("{} {} {}\n", m.len, n.len, sum(k))
+    print("{} {}\n", q.len, q[0])
+    int[] r = {p, 3}
+    print("{}\n", sum(r))
+    int[] e = {}
+    print("{}\n", e.len)
+    Buf b = {a, 5}
+    b.data[4] = 50
+    print("{}\n", sum(b.data))
+    int[][] rows = {}
+    print("{}\n", rows.len)
+    print("{}\n", *s.ptr)
+    return s[7]
+}

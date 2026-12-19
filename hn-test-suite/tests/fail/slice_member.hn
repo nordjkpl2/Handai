@@ -1,0 +1,7 @@
+// expect-error: slice has only
+using <std>
+int main() {
+    int a[2] = {1, 2}
+    int[] s = a
+    return s.size
+}

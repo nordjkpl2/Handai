@@ -1,0 +1,9 @@
+// expect-error: freed automatically
+using <std>
+
+struct Buf { int n; int data[4] }
+#include <stdlib.h>
+int main() {
+    b = owned(Buf{1})
+    free(b)
+}

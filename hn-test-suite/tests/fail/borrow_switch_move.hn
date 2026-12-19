@@ -1,0 +1,12 @@
+// expect-error: moved in some cases
+using <std>
+
+struct Buf { int n; int data[4] }
+void consume(take owned<Buf> b) {}
+int main() {
+    b = owned(Buf{1})
+    switch (b.n) {
+        case 1: consume(b); break
+        default: break
+    }
+}

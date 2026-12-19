@@ -1,0 +1,8 @@
+// expect-warning: is always true here (n is at least 11)
+int f(int n) {
+    if (n > 10) {
+        if (n > 5) return 1
+    }
+    return 0
+}
+int main() { return f(11) == 1 ? 0 : 1 }

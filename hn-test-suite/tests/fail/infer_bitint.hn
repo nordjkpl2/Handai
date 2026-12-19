@@ -1,0 +1,7 @@
+// expect-error: cannot infer the type of 's'
+// _BitInt isn't promoted, so mixing it with another type gives neither side's type, and hn won't guess.
+int main() {
+    _BitInt(8) a = 100
+    s = a + 100
+    return 0
+}

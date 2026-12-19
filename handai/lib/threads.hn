@@ -1,0 +1,21 @@
+// <threads>: thread, spawn(fn, arg), join(t), cores().
+// Straight over the OS (_beginthreadex on Windows, pthreads elsewhere), one OS call each.
+// Not std::thread (drags in the C++ runtime) nor <threads.h> (missing on Windows).
+// For loops use parfor instead; this is for long-lived threads. Atomics: just use <stdatomic.h>.
+// fn is always `void* fn(void*)`; x64/ARM64 have one calling convention so Windows takes it as is.
+
+#ifdef _WIN32
+#include <windows.h>
+#include <process.h>
+typedef HANDLE thread
+thread spawn(void* (*fn)(void*), void* arg) { return (HANDLE)_beginthreadex(0, 0, (_beginthreadex_proc_type)fn, arg, 0, 0) }
+void join(thread t) { WaitForSingleObject(t, INFINITE); CloseHandle(t) }
+int cores() { SYSTEM_INFO s; GetSystemInfo(&s); return (int)s.dwNumberOfProcessors }
+#else
+#include <pthread.h>
+#include <unistd.h>
+typedef pthread_t thread
+thread spawn(void* (*fn)(void*), void* arg) { pthread_t t; pthread_create(&t, 0, fn, arg); return t }
+void join(thread t) { pthread_join(t, 0) }
+int cores() { return (int)sysconf(_SC_NPROCESSORS_ONLN) }
+#endif

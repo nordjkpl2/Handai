@@ -1,0 +1,9 @@
+struct Pt { int x; int y }
+export "C" int hdn_add(int a, int b) { return a + b }
+export "C" long long hdn_sum(const int* xs, size_t n) { return total(xs[:n]) }
+export "C" Pt hdn_mid(Pt a, Pt b) { return Pt{(a.x+b.x)/2, (a.y+b.y)/2} }
+long long total(int[] xs) {
+    long long s = 0
+    for (x : xs) s += x
+    return s
+}

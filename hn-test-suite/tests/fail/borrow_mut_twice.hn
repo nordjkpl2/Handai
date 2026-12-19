@@ -1,0 +1,10 @@
+// expect-error: passed as 'mut' and used again
+using <std>
+
+struct Buf { int n; int data[4] }
+void swap(mut int a, mut int b) { t = a; a = b; b = t }
+int main() {
+    x = 1
+    swap(x, x)
+    print("{}\n", x)
+}

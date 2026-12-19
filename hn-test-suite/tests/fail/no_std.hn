@@ -1,0 +1,5 @@
+// expect-warning: 'print' is from package <std>: hn added it
+int main() {
+    print("needs using <std>\n")
+    return 0
+}

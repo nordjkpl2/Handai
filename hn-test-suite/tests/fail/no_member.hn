@@ -1,0 +1,8 @@
+// expect-error: no member 'z'
+using <std>
+struct P { int x; }
+int main() {
+    P p = {1}
+    print("{}\n", p.z)
+    return 0
+}

@@ -1,0 +1,7 @@
+// expect-error: not the loop variable
+void f(int[] in, mut int[] out) {
+    parfor (size_t i = 0; i < in.len; i++) {
+        out[0] = in[i]
+    }
+}
+int main() { return 0 }

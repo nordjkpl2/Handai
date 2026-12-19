@@ -1,0 +1,24 @@
+lent 2 2
+free 2
+after the last use
+free 11
+free 20
+11 20
+free 30
+free 31
+moved 32
+free 32
+nothing to free
+typed 40 a
+free 40
+drop 0
+drop 1
+drop 2
+raw 3
+deferred sees 5
+drop 0
+drop 1
+drop 2
+deferred sees 5
+in param
+param 50

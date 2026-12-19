@@ -1,0 +1,90 @@
+// sort and sort_by checked against C's qsort on many sizes and input shapes. Also a comparator
+// that makes no sense: then any order is fine, but nothing outside the array may be touched
+// and no element may go missing.
+using <std>
+#include <stdlib.h>
+#include <string.h>
+
+struct Person { unsigned char age; unsigned int id }
+
+unsigned int seed = 1
+unsigned int rnd() {
+    seed = seed * 1103515245 + 12345
+    return seed >> 8
+}
+
+int by_int(const void* a, const void* b) {
+    int x = *(const int*)a, y = *(const int*)b
+    return (x > y) - (x < y)
+}
+
+void fill(int[] xs, int shape) {
+    n = (int)xs.len
+    for (i = 0; i < n; i++) {
+        switch (shape) {
+            case 0: xs[i] = (int)rnd() - 4000000; break
+            case 1: xs[i] = i; break
+            case 2: xs[i] = n - i; break
+            case 3: xs[i] = 7; break
+            case 4: xs[i] = (int)(rnd() % 3); break
+            case 5: xs[i] = i < n / 2 ? i : n - i; break
+            default: xs[i] = i % 17 == 0 ? (int)rnd() : i; break
+        }
+    }
+}
+
+int nonsense = 0
+
+int main() {
+    int sizes[] = {0, 1, 2, 3, 23, 24, 25, 26, 100, 128, 129, 1000, 4097, 100000}
+    bad = 0
+    for (n : sizes) {
+        for (shape = 0; shape < 7; shape++) {
+            int* got = malloc((n + 2) * sizeof(int))
+            int* want = malloc((n + 1) * sizeof(int))
+            defer free(got)
+            defer free(want)
+            got[0] = -111            // guards around the sorted part
+            got[n + 1] = -222
+            int[] xs = got[1:n + 1]
+            fill(xs, shape)
+            memcpy(want, got + 1, n * sizeof(int))
+            qsort(want, n, sizeof(int), by_int)
+
+            sort(xs)
+            if (memcmp(got + 1, want, n * sizeof(int)) != 0) bad++
+
+            fill(xs, shape)
+            sort_by(xs, (a, b) => a > b)
+            for (i = 1; i < n; i++) if (xs[i - 1] < xs[i]) { bad++; break }
+
+            // an order that changes its answer: no crash, same elements
+            memcpy(got + 1, want, n * sizeof(int))
+            sort_by(xs, (a, b) => (++nonsense % 3) != 0)
+            qsort(got + 1, n, sizeof(int), by_int)
+            if (memcmp(got + 1, want, n * sizeof(int)) != 0) bad++
+            if (got[0] != -111 || got[n + 1] != -222) bad++
+        }
+    }
+    print("bad {}\n", bad)
+
+    Person people[200]
+    for (i = 0; i < 200; i++) people[i] = (Person){ (unsigned char)(rnd() % 50), (unsigned int)i }
+    sort_by(people, (a, b) => a.age < b.age || (a.age == b.age && a.id < b.id))
+    wrong = 0
+    for (i = 1; i < 200; i++) {
+        Person &a = people[i - 1]
+        Person &b = people[i]
+        if (a.age > b.age || (a.age == b.age && a.id >= b.id)) wrong++
+    }
+    print("people wrong {}\n", wrong)
+
+    double reals[5] = {2.5, -1.0, 3.25, 0.0, -7.5}
+    sort(reals)
+    print("{} {} {} {} {}\n", reals[0], reals[1], reals[2], reals[3], reals[4])
+
+    const char* names[3] = {"pear", "apple", "fig"}
+    sort_by(names, (a, b) => strcmp(a, b) < 0)
+    print("{} {} {}\n", names[0], names[1], names[2])
+    return 0
+}

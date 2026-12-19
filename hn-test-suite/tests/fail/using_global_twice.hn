@@ -1,0 +1,4 @@
+// expect-error: 'count' is already defined in tests/fail/mod/state.hn
+using "mod/state.hn"
+int count;
+int main() { return count }

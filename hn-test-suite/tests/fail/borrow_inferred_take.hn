@@ -1,0 +1,10 @@
+// expect-error: use of moved value
+using <std>
+
+struct Buf { int n; int data[4] }
+owned<Buf> keep(owned<Buf> b) { return b }
+int main() {
+    b = owned(Buf{1})
+    c = keep(b)
+    print("{} {}\n", c.n, b.n)
+}

@@ -1,0 +1,6 @@
+// expect-error: it has no address
+int main() {
+    constexpr int n = 3
+    const int* p = &n
+    return *p
+}

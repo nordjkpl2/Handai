@@ -1,0 +1,31 @@
+using <std><string><data>
+
+// When lifetimes don't nest (a graph, a tree that keeps changing), use a pool or an arena.
+
+struct Node { int val; id<Node>? left; id<Node>? right; }    // id<T> is a 4-byte index, not a pointer
+
+id<Node> insert(mut pool<Node> nodes, id<Node>? root, int v) {
+    if !root return nodes.add({ v, null, null })
+    // past the check above, the compiler knows root isn't null
+    if (v < nodes[root].val) nodes[root].left  = insert(nodes, nodes[root].left,  v)
+    else                     nodes[root].right = insert(nodes, nodes[root].right, v)
+    return root
+}
+
+main {
+    pool<Node> nodes(1 << 20)                 // room for 1M nodes before it grows
+    id<Node>? root = null
+    for (i : 0..100000) root = insert(nodes, root, rand())
+}                                             // the whole tree goes in a single free
+
+parse_request(unsigned char[] buf) {
+    arena scratch(64 * 1024)                  // bump allocator tied to this block
+    tokens = scratch.vec<string>()            // lives as long as the arena
+    // ... parse ...
+}                                             // the arena is released here, not token by token
+
+// Cost: an id is half the size of a pointer and stays valid when the pool grows and moves.
+// Removed slots go back on the pool's free list. Stale ids are caught by a generation
+// check, but only in debug builds.
+// Nodes packed together are friendlier to the cache than malloc'd ones, and tearing
+// them down is one free instead of N.

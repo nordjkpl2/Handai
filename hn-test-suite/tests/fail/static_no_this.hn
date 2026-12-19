@@ -1,0 +1,6 @@
+// expect-error: undeclared identifier 'x'
+struct P {
+    int x
+    static int get() { return x }
+}
+int main() { return P.get() }

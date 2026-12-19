@@ -1,0 +1,7 @@
+// expect-error: cannot infer the type of 'f'
+// A macro says nothing about what it gives, so owned<T> cannot be inferred from it.
+#include <stdlib.h>
+#define MAKE() malloc(4)
+int main() {
+    f = owned(MAKE(), free)
+}

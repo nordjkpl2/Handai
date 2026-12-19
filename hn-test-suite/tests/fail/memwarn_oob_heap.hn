@@ -1,0 +1,12 @@
+// expect-error: outside the memory of 'p'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define N 8
+int bug() {
+    int* p = malloc(N * sizeof(int))
+    p[N] = 1
+    free(p)
+    return 0
+}
+int main() { return 0 }

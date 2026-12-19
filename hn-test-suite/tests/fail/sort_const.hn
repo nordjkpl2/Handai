@@ -1,0 +1,6 @@
+// expect-error: cannot sort const elements
+using <std>
+int main() {
+    const int xs[2] = {2, 1}
+    sort(xs)
+}

@@ -1,0 +1,7 @@
+// expect-error: parfor needs the condition 'i < n'
+void f(mut int[] out) {
+    parfor (size_t i = 0; i <= out.len; i++) {
+        out[i] = 1
+    }
+}
+int main() { return 0 }

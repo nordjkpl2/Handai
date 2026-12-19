@@ -1,0 +1,7 @@
+// expect-warning: points into 'local', which is gone
+int* first() {
+    int local[2] = {1, 2}
+    for (x : local) return &x
+    return nullptr
+}
+int main() { return first() == nullptr }

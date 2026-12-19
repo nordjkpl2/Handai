@@ -1,0 +1,8 @@
+// expect-warning: not freed on every path
+#include <stdio.h>
+#include <stdlib.h>
+int main(int argc, char** argv) {
+    char* p = malloc(8)
+    if (argc > 5) free(p)
+    return 0
+}

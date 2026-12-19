@@ -1,0 +1,15 @@
+// print shares C's stdout buffer, so it keeps its order with printf; stdin/stderr come from the header
+#include <stdio.h>
+using <std>
+
+char line[8]
+print(um )
+printf("dois ")
+fprintf(stdout, "tres ")
+print("{}\n", 4)
+if (line[0]) {
+    fgets(line, sizeof line, stdin)
+    fputs(line, stderr)
+}
+write("cinco\n")
+print(seis\n)

@@ -1,0 +1,5 @@
+// expect-error: undeclared function 'mallok'
+int main() {
+    int* p = mallok(4)
+    return 0
+}

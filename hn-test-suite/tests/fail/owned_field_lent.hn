@@ -1,0 +1,8 @@
+// expect-error: is set only with '=' on a local struct that owns it
+struct Pair { owned<int> a; int n }
+void f(Pair p) { p.a = owned(3) }
+int main() {
+    p = Pair{}
+    f(p)
+    return 0
+}

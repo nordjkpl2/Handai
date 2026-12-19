@@ -1,0 +1,9 @@
+// expect-warning: 'malloc' is from <stdlib.h>: hn added it
+#include <stdio.h>
+int main() {
+    int* p = malloc(sizeof(int))
+    *p = 4
+    printf("%d\n", *p)
+    free(p)
+    return 0
+}

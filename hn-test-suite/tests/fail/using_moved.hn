@@ -1,0 +1,9 @@
+// expect-error: using_moved.hn:7:
+using <std>"mod/sink.hn"
+
+int main() {
+    p = owned(1)
+    sink(p)
+    print("{}\n", *p)
+    return 0
+}

@@ -1,0 +1,37 @@
+{
+  "profiles": [
+    {
+      "name": "Handainan",
+      "commandline": "D:\\dev\\lang\\handai\\build\\hn-terminal.exe",
+      "icon": "D:\\dev\\lang\\tools\\terminal\\hn.ico",
+      "startingDirectory": "%USERPROFILE%",
+      "tabTitle": "hn",
+      "colorScheme": "hn Rubro"
+    }
+  ],
+  "schemes": [
+    {
+      "name": "hn Rubro",
+      "background": "#140A0B",
+      "foreground": "#E8D6D6",
+      "cursorColor": "#FF4D4D",
+      "selectionBackground": "#5A1A1F",
+      "black": "#1E1213",
+      "red": "#D7263D",
+      "green": "#C9A27E",
+      "yellow": "#FF8A5B",
+      "blue": "#B0475A",
+      "purple": "#C2185B",
+      "cyan": "#F28C8C",
+      "white": "#D8C4C4",
+      "brightBlack": "#6E5557",
+      "brightRed": "#FF4D4D",
+      "brightGreen": "#E5C3A0",
+      "brightYellow": "#FFB38A",
+      "brightBlue": "#D65F73",
+      "brightPurple": "#FF5C8A",
+      "brightCyan": "#FFB3B3",
+      "brightWhite": "#FFF0F0"
+    }
+  ]
+}

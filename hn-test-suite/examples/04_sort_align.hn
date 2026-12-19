@@ -1,0 +1,25 @@
+using <std>
+
+struct Person { unsigned char age; unsigned int id; }
+
+struct align(64) Counter { unsigned long long hits; }   // one counter per cache line, so threads don't fight over lines
+align(64) Counter table[8]
+
+main {
+    align(64) vec<int> nums
+    for (i : 0..1000000) nums.push(rand())
+
+    sort(nums)                                           // the algorithm is picked at compile time from the element type and size
+
+    vec<Person> people
+    for (unsigned int i : 0..100000) people.push({ (unsigned char)(rand() % 100), i })
+
+    sort_by(people, (a, b) => a.age < b.age)             // the lambda is known at compile time and gets inlined
+    sort_by_key(people, (p) => p.age)                    // integer key, so this one can use radix sort
+}
+
+// Cost: sorting ints can take a SIMD or radix path; structs fall back to a pdqsort-style
+// sort. Both come from a vendored library behind std.
+// The comparator is never called through a function pointer, which is most of what
+// qsort costs in C. Aligning the vec avoids loads that straddle two cache lines and
+// allows aligned SIMD.

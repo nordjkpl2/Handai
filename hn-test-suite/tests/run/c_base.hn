@@ -1,0 +1,15 @@
+#include <stdio.h>
+#include <stdlib.h>
+#define TWICE(x) ((x) * 2)
+
+// plain C still works: explicit types, casts, sizeof, C library calls
+int add(int a, int b) { return a + b; }
+
+int main(void) {
+    unsigned long long big = 5000000000ULL;
+    double d = (double)add(2, 3) / 2;
+    char* s = (char*)malloc(16);
+    printf("%d %g %llu %d\n", TWICE(add(1, 2)), d, big, (int)sizeof(int));
+    free(s);
+    return 0;
+}

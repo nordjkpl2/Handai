@@ -1,0 +1,11 @@
+// expect-error: 'x' hides the variable used by the defer at line 6
+using <std>
+
+int x = 1
+int main() {
+    defer print("{}", x)
+    {
+        int x = 2
+        return x
+    }
+}

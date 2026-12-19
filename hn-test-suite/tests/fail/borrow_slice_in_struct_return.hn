@@ -1,0 +1,12 @@
+// expect-error: points into 'a', which is gone
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct W { int[] s; }
+W f() {
+    int a[3] = {1, 2, 3}
+    W w
+    w.s = a
+    return w
+}
+int main() { return f().s[0] }

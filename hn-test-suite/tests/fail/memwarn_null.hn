@@ -1,0 +1,11 @@
+// expect-error: 'p' is NULL here
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    int* p = malloc(4)
+    if (!p) *p = 1
+    free(p)
+    return 0
+}
+int main() { return 0 }

@@ -1,0 +1,11 @@
+// expect-error: jumps into a block
+using <std>
+int main() {
+    defer print("bye")
+    goto in
+    {
+in:
+        print("x")
+    }
+    return 0
+}

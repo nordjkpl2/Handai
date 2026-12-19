@@ -1,0 +1,79 @@
+// parfor must give the same result as the serial loop (compared by sum) over slices, pointers,
+// arrays and captured values.
+#include <stdlib.h>
+using <std>
+
+struct Scale { float k; int off; }
+
+void squares(int[] in, mut int[] out) {
+    parfor (size_t i = 0; i < in.len; i++) {
+        out[i] = in[i] * in[i]
+    }
+}
+
+void scaled(const int *in, long long *out, int n, Scale s) {
+    parfor (int i = 0; i < n; i++) {
+        long long v = in[i]                       // a local of the body: private to each iteration
+        if (v % 7 == 0) continue                  // skips this iteration only
+        out[i] = (long long)(v * s.k) + s.off
+    }
+}
+
+long long grid[300][40];
+
+void rows(int w) {
+    parfor (int r = 0; r < 300; r++) {
+        for (int c = 0; c < w; c++) grid[r][c] = r * 1000 + c   // each row belongs to one iteration
+    }
+}
+
+void nested(long long *out, int n) {
+    parfor (int i = 0; i < n; i++) {
+        long long t[1000]                              // private to the iteration
+        parfor (int j = 0; j < 1000; j++) t[j] = j     // inside a parfor this runs serially
+        long long s = 0
+        for (int j = 0; j < 1000; j++) s += t[j]
+        out[i] = s + i
+    }
+}
+
+int main() {
+    n = 3000000
+    int *a = malloc(n * sizeof(int))
+    int *b = malloc(n * sizeof(int))
+    long long *c = calloc(n, sizeof(long long))
+    for (int i = 0; i < n; i++) a[i] = i % 1000
+    int[] as = a[0:n]
+    int[] bs = b[0:n]
+    squares(as, bs)
+    long long sum = 0
+    for (int i = 0; i < n; i++) sum += b[i]
+    print("squares {}\n", sum)
+
+    Scale s = { 1.5f, 3 }
+    scaled(a, c, n, s)
+    sum = 0
+    for (int i = 0; i < n; i++) sum += c[i]
+    print("scaled {}\n", sum)
+
+    rows(40)
+    sum = 0
+    for (int r = 0; r < 300; r++) for (int k = 0; k < 40; k++) sum += grid[r][k]
+    print("rows {}\n", sum)
+
+    nested(c, 5000)
+    sum = 0
+    for (int i = 0; i < 5000; i++) sum += c[i]
+    print("nested {}\n", sum)
+
+    // a loop too small to start the pool, and an empty one
+    small = 5
+    parfor (int i = 0; i < small; i++) c[i] = i * 10
+    print("small {} {}\n", c[0], c[4])
+    parfor (int i = 3; i < 3; i++) c[i] = -1
+    print("empty {}\n", c[0])
+    free(a)
+    free(b)
+    free(c)
+    return 0
+}

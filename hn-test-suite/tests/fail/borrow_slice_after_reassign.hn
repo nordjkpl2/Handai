@@ -1,0 +1,10 @@
+// expect-error: got a new value
+using <std>
+
+struct Buf { int n; int data[4] }
+int main() {
+    b = owned(Buf{1})
+    int[] s = b.data
+    b = owned(Buf{2})
+    print("{} {}\n", s[0], b.n)
+}

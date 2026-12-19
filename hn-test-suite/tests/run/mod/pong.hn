@@ -1,0 +1,7 @@
+using "ping.hn"
+
+int pong(Ball b) {
+    if (b.hops <= 0) return 0
+    b.hops--
+    return 1 + ping(b)
+}

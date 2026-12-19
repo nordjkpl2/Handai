@@ -1,0 +1,22 @@
+// arena: bump allocation, and one free per chunk when the block ends, early return included
+#include <stdio.h>
+
+struct Node { int val; struct Node* next; }
+
+int sum(int n) {
+    arena a(64)                       // small on purpose, to force several chunks
+    struct Node* head = NULL
+    for (int i = 1; i <= n; i++) head = a.new((struct Node){ i, head })
+    if (n == 3) return head->val      // the defer frees here too
+    int s = 0
+    for (struct Node* p = head; p; p = p->next) s += p->val
+    return s
+}
+
+int main() {
+    printf("%d %d\n", sum(1000), sum(3))
+    arena b(0)
+    double* d = b.new(2.5)
+    char c = *b.new('x')
+    printf("%g %c\n", *d, c)
+}

@@ -1,0 +1,19 @@
+// return on the same line ends the statement before it, no ';' needed
+#include <stdio.h>
+int g = 0
+int cf(int x) { int y = x * 2 return y }
+int sw(int k) { switch (k) { case 1: { int a = 10 return a } default: return -1 } }
+int loop(int n) { for (int i = 0; i < n; i++) { int t = i * i; if (t > 10) { int r = t return r } } return 0 }
+int dfr() { defer g++; int v = 5 return v }
+int* ptr(int* p) { int* q = p return q }
+void vo() { g += 100 return }
+int expr() { int a = 3 return a > 2 ? a : 0 }
+int st() { struct { int a; } s = {7} return s.a }
+int cast() { long l = (long)3 return (int)l }
+int main(void) {
+    int z = 9
+    printf("%d %d %d %d %d %d", cf(4), sw(1), sw(2), loop(5), dfr(), *ptr(&z))
+    vo()
+    printf(" %d %d %d %d\n", g, expr(), st(), cast())
+    return 0
+}

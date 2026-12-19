@@ -1,0 +1,29 @@
+using <std>
+
+// To use a C function, declare it and call it. Any C declaration works unchanged, and the
+// call is a plain C call in the output.
+extern "C" size_t strlen(const char* s)
+extern "C" void qsort(void* base, size_t n, size_t size, int (*cmp)(const void*, const void*))
+
+// export "C" makes a function callable from C, and from anything with a C FFI
+// (Python ctypes, Rust, Go, Zig, C#...).
+export "C" int hdn_add(int a, int b) { return a + b }
+
+export "C" long long hdn_sum(const int* xs, size_t n) {
+    return total(xs[:n])                  // turn pointer + length into a slice once, at the boundary
+}
+
+long long total(int[] xs) {
+    long long s = 0
+    for (x : xs) s += x
+    return s
+}
+
+// Planned for phase 6: include the C header and skip the declarations above.
+//   #include <string.h>
+
+// Cost: there is no runtime to start and nothing allocated behind your back, so a C
+// caller pays for one function call (parfor's pool starts on its first use).
+// From C or C++: `#include "10_c_interop.hn"` and `hn build main.c` (hn writes the header:
+// the types the exports use, `extern "C"`, `noexcept` under C++). For another build system:
+// `hn 10_c_interop.hn -o interop.h` and `-o interop.c`.

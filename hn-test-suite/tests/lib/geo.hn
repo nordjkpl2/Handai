@@ -1,0 +1,20 @@
+// A package used only by the tests (run.sh points HN_LIB here). Only what a program calls may end up in its C.
+using <std>
+
+struct Vec {
+    int x
+    int y
+    int dot(Vec o) { return x * o.x + y * o.y }
+    int neverCalled() { return 0 }
+}
+
+struct Unused { int z }
+
+int geo_table[2] = {10, 20}
+int geo_unused_table[2] = {1, 2}
+
+int geo_square(int v) { return v * v }
+int geo_norm2(Vec v) { return geo_square(v.x) + geo_square(v.y) }
+int geo_unused(int v) { return v }
+int geo_replaced(int v) { return v }
+void geo_show(Vec v) { print("({}, {})\n", v.x, v.y) }

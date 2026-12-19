@@ -1,0 +1,25 @@
+// C brace elision (`{1, 2, 3, 4}` fills nested structs without inner braces) and a forward `enum E;`
+#include <stdio.h>
+
+enum Color { Red, Green };
+enum Color;
+struct Cb { int (*f)(enum Color); };
+
+struct P { int x, y; };
+struct Q { struct P p; int z[2]; };
+struct R { struct Q q; char name[4]; int last; };
+
+struct Q q1 = {1, 2, 3, 4}
+struct R r1 = {{{1, 2}, 3, 4}, "ab", 9}
+struct R r2 = {5, 6, 7, 8, "cd", 10}
+
+int pick(enum Color c) { return c == Green ? 1 : 0 }
+
+int main() {
+    struct Cb cb = {pick}
+    printf("%d %d %d %d\n", q1.p.x, q1.p.y, q1.z[0], q1.z[1])
+    printf("%d %d %d %d %s %d\n", r1.q.p.x, r1.q.p.y, r1.q.z[0], r1.q.z[1], r1.name, r1.last)
+    printf("%d %d %d %d %s %d\n", r2.q.p.x, r2.q.p.y, r2.q.z[0], r2.q.z[1], r2.name, r2.last)
+    printf("%d\n", cb.f(Green))
+    return 0
+}

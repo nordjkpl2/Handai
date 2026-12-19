@@ -1,0 +1,9 @@
+// expect-error: points into 'v', which is gone
+using <std>
+
+struct Buf { int n; int data[4] }
+int[] first() {
+    int v[4] = {1, 2, 3, 4}
+    return v[0:2]
+}
+int main() { print("{}\n", first()[0]) }

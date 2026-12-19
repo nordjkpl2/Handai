@@ -1,0 +1,10 @@
+loop defer 0
+loop defer 1
+fail 1
+outer defer 1
+loop defer 0
+loop defer 1
+loop defer 2
+done 5
+outer defer 5
+retry 3

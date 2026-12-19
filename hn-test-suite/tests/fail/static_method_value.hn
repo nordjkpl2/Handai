@@ -1,0 +1,9 @@
+// expect-error: 'make' is static: call it on the struct name
+struct P {
+    int x
+    static int make() { return 1 }
+}
+int main() {
+    P p = {0}
+    return p.make()
+}

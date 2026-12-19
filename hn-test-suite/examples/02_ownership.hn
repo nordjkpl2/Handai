@@ -1,0 +1,37 @@
+using <std><data>
+
+struct Config { string name; int retries; }
+
+vec<int> make_numbers(size_t n) {
+    vec<int> v
+    for (i : 0..n) v.push((int)i)
+    return v                        // written straight into the caller's slot, so nothing is copied or moved
+}
+
+long long total(int[] xs) {         // a slice parameter is a read-only borrow unless marked mut
+    long long s = 0
+    for (x : xs) s += x
+    return s
+}
+
+double_all(mut int[] xs) {     // mut: nobody else can touch xs during the call
+    for (x : xs) x *= 2
+}
+
+consume(take owned<Config> c) {
+    print(bye {c.name}\n)
+}                                   // c is freed here
+
+main {
+    v = make_numbers(1000)                  // inferred as vec<int>
+    double_all(v)
+    print({total(v)}\n)            // two borrows one after the other are allowed
+
+    c = owned(Config{ .name = "a", .retries = 3 })
+    print({c.retries}\n)
+    consume(c)                      // ownership moves to consume, which frees it
+}                                   // v is freed here with one pointer store, however big it got
+
+// Cost: v lives on the data stack, so allocating is a pointer bump and freeing is one store.
+// The heap is only reached through owned<T>, and you can see every use of it in the source.
+// Borrow and move checks happen while compiling and leave nothing in the binary.

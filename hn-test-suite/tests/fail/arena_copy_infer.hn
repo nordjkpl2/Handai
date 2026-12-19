@@ -1,0 +1,6 @@
+// expect-error: an arena cannot be copied
+int main() {
+    arena a(64)
+    f = a
+    return 0
+}

@@ -1,0 +1,9 @@
+// expect-error: is borrowed by
+using <std>
+
+struct Buf { int n; int data[4] }
+void f(owned<Buf> b) { b = owned(Buf{2}) }
+int main() {
+    b = owned(Buf{1})
+    f(b)
+}

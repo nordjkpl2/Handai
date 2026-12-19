@@ -1,0 +1,4 @@
+// correct: return one of two inputs
+#include <string.h>
+const char* longest(const char* a, const char* b) { return strlen(a) > strlen(b) ? a : b }
+int main() { return longest("ab", "c")[0] != 'a' }

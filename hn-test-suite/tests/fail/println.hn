@@ -1,0 +1,4 @@
+// expect-error: there is no println
+using <std>
+
+println(oi)

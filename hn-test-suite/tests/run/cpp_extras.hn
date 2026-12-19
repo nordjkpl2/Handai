@@ -1,0 +1,55 @@
+using <std>
+
+struct Point {
+    int x
+    int y
+
+    int sum() { return x + y }
+    void move(int dx, int dy = 0) {
+        x += dx
+        this->y += dy
+    }
+    int doubled() { return sum() * 2 }
+}
+
+struct Counter {
+    int total
+    void add(int[] values) {
+        for (v : values) total += v
+    }
+}
+
+int scale(int value, int by = 10) { return value * by }
+
+constexpr int SIZE = 3
+
+int main() {
+    Point p = {1, 2}
+    p.move(5)
+    p.move(0, 3)
+    Point* q = &p
+    print("{} {} {} {}\n", p.sum(), q->doubled(), scale(4), scale(4, 3))
+
+    int data[SIZE] = {1, 2, 3}
+    for (x : data) x *= 10          // a reference: changes the array
+    for (auto x : data) x = x * 0   // a copy: changes nothing
+    for (int x : data[1:]) print("{} ", x)
+    print(\n)
+
+    Counter c = {0}
+    c.add(data)
+
+    Point corners[2] = { {1, 1}, {2, 2} }
+    for (corner : corners) corner.move(1)
+    for (const auto &corner : corners) c.total += corner.sum()
+    print("{}\n", c.total)
+
+    auto flag = true
+    int* none = nullptr
+    print("{} {}\n", flag, none == nullptr)
+
+    owned<Point> heap = owned((Point){3, 4})
+    heap.move(1, 1)
+    print("{}\n", heap.sum())
+    return 0
+}

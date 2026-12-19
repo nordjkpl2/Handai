@@ -1,0 +1,13 @@
+int clamp(int x, int lo, int hi) { return x < lo ? lo : x > hi ? hi : x }
+
+int sum(int[] xs) {
+    total = 0
+    for (x : xs) total += x
+    return total
+}
+
+#ifdef UTIL_UNSET
+int mode() { return 1 }
+#else
+int mode() { return 2 }
+#endif

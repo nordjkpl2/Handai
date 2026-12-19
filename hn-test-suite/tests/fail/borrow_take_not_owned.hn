@@ -1,0 +1,6 @@
+// expect-error: 'take' needs an owned<T>
+using <std>
+
+struct Buf { int n; int data[4] }
+void f(take int x) {}
+int main() { f(1) }

@@ -1,0 +1,9 @@
+// expect-error: double free
+#include <stdio.h>
+#include <stdlib.h>
+void release(int* p) { free(p) }
+int main() {
+    int* p = malloc(sizeof(int))
+    release(p)
+    free(p)
+}

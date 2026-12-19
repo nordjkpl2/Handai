@@ -1,0 +1,9 @@
+// expect-error: moved and used again in the same expression
+using <std>
+
+struct Buf { int n; int data[4] }
+int both(take owned<Buf> a, int n) { return n }
+int main() {
+    b = owned(Buf{1})
+    print("{}\n", both(b, b.n))
+}

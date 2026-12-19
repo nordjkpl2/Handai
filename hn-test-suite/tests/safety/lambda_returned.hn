@@ -1,0 +1,4 @@
+// a returned lambda refers to a local
+#include <functional>
+std::function<int()> make() { int x = 5; return [&] { return x; }; }
+int main() { return make()() }

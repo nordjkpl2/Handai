@@ -1,0 +1,6 @@
+main {
+    int* v = malloc(4 * sizeof(int))
+    int* first = &v[0]
+    v = realloc(v, 100 * sizeof(int))
+    *first = 1;free(v)
+}

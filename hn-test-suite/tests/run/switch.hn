@@ -1,0 +1,49 @@
+using <std>
+
+static int calls = 0
+
+static int classify(int n) {
+    calls++
+    switch (n) {
+        case 0:
+            return 100
+        case 1:
+        case 2:
+            return 200
+        default:
+            break
+    }
+    return -1
+}
+
+int counter() {
+    static n = 0
+    n++
+    return n
+}
+
+int main() {
+    a = classify(0)  // one call per line: C leaves argument order unspecified (gcc goes right to left)
+    b = classify(2)
+    c = classify(9)
+    print("{} {} {} {}\n", a, b, c, calls)
+    counter()
+    counter()
+    print("{}\n", counter())
+    int i = 0
+    do {
+        i += 3
+    } while (i < 10)
+    print("{}\n", i)
+    int acc = 0
+    for (int k = 0; k < 4; k++) {
+        switch (k) {
+            case 0: acc += 1
+            case 1: acc += 10; break
+            case 'a': acc += 1000; break
+            default: acc += 100
+        }
+    }
+    print("{}\n", acc)
+    return 0
+}

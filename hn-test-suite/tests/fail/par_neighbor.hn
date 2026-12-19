@@ -1,0 +1,7 @@
+// expect-error: so inside the loop it may only be used as out[i]
+void f(int[] in, mut int[] out) {
+    parfor (size_t i = 1; i < in.len; i++) {
+        out[i] = in[i] + out[i - 1]
+    }
+}
+int main() { return 0 }

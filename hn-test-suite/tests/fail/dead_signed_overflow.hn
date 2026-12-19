@@ -1,0 +1,7 @@
+// expect-warning: depends on signed overflow
+#include <stdio.h>
+int grow(int len) {
+    if (len + 100 < len) return -1
+    return len + 100
+}
+int main() { return grow(5) == 105 ? 0 : 1 }

@@ -1,0 +1,4 @@
+// expect-error: 'hidden' is static in another file
+#include <stdio.h>
+using "mod/secret.hn"
+int main() { return hidden() }

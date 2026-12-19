@@ -1,0 +1,9 @@
+// expect-error: the shared variable 'sum' inside parfor
+// Every iteration adds to the same total, which is a data race. This needs a reduction, not parfor.
+void f(int[] xs) {
+    int sum = 0
+    parfor (size_t i = 0; i < xs.len; i++) {
+        sum += xs[i]
+    }
+}
+int main() { return 0 }

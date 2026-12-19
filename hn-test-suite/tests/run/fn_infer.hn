@@ -1,0 +1,13 @@
+#include <stdio.h>
+fn twice(int x) { return x * 2 }
+fn half(double x) { return x / 2 }
+fn hi() { printf("hi\n") }
+fn fact(int n) {
+    if (n < 2) return 1
+    return n * fact(n - 1)
+}
+main {
+    hi()
+    printf("%d %g %d\n", twice(21), half(3), fact(5))
+    return 0
+}

@@ -1,0 +1,6 @@
+// expect-error: must be a single local variable
+struct Pair { owned<int> a; int n }
+int main() {
+    Pair ps[2] = {}
+    return 0
+}

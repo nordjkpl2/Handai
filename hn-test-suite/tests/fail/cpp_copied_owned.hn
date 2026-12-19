@@ -1,0 +1,8 @@
+// expect-error: C++ copied as written cannot use the owned<T>
+// hn cannot see how long the copied statement keeps it.
+#include <utility>
+int main() {
+    p = owned(1)
+    auto [a, b] = std::make_pair(*p, 2)
+    return a + b
+}

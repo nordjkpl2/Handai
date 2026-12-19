@@ -1,0 +1,6 @@
+// expect-warning: unused variable 'typo'
+// A warning must not stop the build: this file compiles and runs.
+int main() {
+    typo = 1
+    return 0
+}

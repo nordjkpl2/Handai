@@ -1,0 +1,4 @@
+// expect-error: undeclared identifier 'nope'
+int main() {
+    return nope
+}

@@ -1,0 +1,3 @@
+// expect-error: needs its ')' on the same line
+using <std>
+print(oi

@@ -1,0 +1,21 @@
+// Enum items separated by line breaks, no commas.
+#include <stdio.h>
+enum Color {
+    Red
+    Green = 5
+    Blue = 1
+        - 2 + 9
+}
+enum Pay {
+    Cash
+    Card(int last4)
+}
+int main() {
+    printf("%d %d %d\n", Red, Green, Blue)
+    Pay p = Card(42)
+    switch (p) {
+        case Cash: printf("cash\n"); break
+        case Card(n): printf("card %d\n", n); break
+    }
+    return 0
+}

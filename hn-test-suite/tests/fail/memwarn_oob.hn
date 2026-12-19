@@ -1,0 +1,10 @@
+// expect-error: index 4 is outside 'a'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    int a[4] = {0}
+    a[4] = 1
+    return a[0]
+}
+int main() { return 0 }

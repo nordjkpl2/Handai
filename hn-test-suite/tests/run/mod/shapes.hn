@@ -1,0 +1,23 @@
+using <std>"util.hn"      // looked for next to this file
+#include "shape_max.h"
+
+#define SIDES 4
+
+struct Rect {
+    int w
+    int h
+    int area() { return w * h }
+}
+
+int made = 0
+
+#ifndef SHAPES_UNSET
+int kind() { return SIDES }
+#endif
+
+Rect square(int side) {
+    made++
+    return Rect{clamp(side, 0, SHAPE_MAX), clamp(side, 0, SHAPE_MAX)}
+}
+
+void show(Rect r) { print(rect {r.w}x{r.h}\n) }

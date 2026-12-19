@@ -1,0 +1,13 @@
+// expect-error: double free
+// C++ in the program does not turn the memory warnings of the C parts off.
+#include <stdlib.h>
+#include <vector>
+void bug() {
+    int* p = (int*)malloc(4)
+    free(p)
+    free(p)
+}
+int main() {
+    std::vector<int> v
+    return (int)v.size()
+}

@@ -1,0 +1,14 @@
+// `include` with no `#`, several headers on one line (like `using <a><b>`), `<>` and `""`, mixed with `#include`
+include <stdio.h><stdlib.h>
+include <string.h> <stdint.h>
+#include <stddef.h>
+include "mod/inc_local.h"
+
+int main(void) {
+    char* s = malloc(8)
+    strcpy(s, "ola")
+    uint8_t n = (uint8_t)strlen(s)
+    printf("%s %d %d %d\n", s, n, (int)sizeof(size_t) > 0, LOCAL_VALUE)
+    free(s)
+    return 0
+}

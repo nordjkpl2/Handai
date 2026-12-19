@@ -1,0 +1,11 @@
+// a lambda leaves the block holding a pointer to an owned value
+#include <functional>
+int main() {
+    std::function<int()> f
+    {
+        v = owned(5)
+        int* q = &*v
+        f = [=] { return *q; }
+    }
+    return f()
+}

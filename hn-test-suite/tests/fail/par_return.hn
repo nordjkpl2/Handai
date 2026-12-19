@@ -1,0 +1,8 @@
+// expect-error: 'return' cannot leave a loop that runs on several threads
+int f(int[] in) {
+    parfor (size_t i = 0; i < in.len; i++) {
+        if (in[i] < 0) return 1
+    }
+    return 0
+}
+int main() { return 0 }

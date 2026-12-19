@@ -1,0 +1,9 @@
+// expect-error: which the same call takes away
+using <std>
+
+struct Buf { int n; int data[4] }
+void f(take owned<Buf> b, int[] s) {}
+int main() {
+    b = owned(Buf{1})
+    f(b, b.data)
+}

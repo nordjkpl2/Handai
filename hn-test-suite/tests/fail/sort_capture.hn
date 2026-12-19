@@ -1,0 +1,7 @@
+// expect-error: a comparator cannot use the local 'limit' yet
+using <std>
+int main() {
+    limit = 3
+    int xs[2] = {2, 1}
+    sort_by(xs, (a, b) => a % limit < b % limit)
+}

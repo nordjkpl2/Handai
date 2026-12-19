@@ -1,0 +1,7 @@
+// expect-error: 'break' cannot leave a defer
+int main() {
+    for (;;) {
+        defer break
+        break
+    }
+}

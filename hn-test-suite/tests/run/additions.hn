@@ -1,0 +1,81 @@
+// `if (T x = ..)`, `defer` with unquoted print, `T &r`, static methods, a named loop with range-for.
+using <std>
+
+struct Point {
+    int x
+    int y
+    static int made() { return 2 }
+    static Point at(int x, int y) { return Point{x, y} }
+    static Point diagonal(int v) { return at(v, v) }
+    int sum() { return x + y }
+}
+
+static int unrelated = 3  // after a struct with no `;`: its own declaration
+
+typedef struct {
+    int n
+    static int twice(int v) { return v * 2 }
+} Box
+
+int counter = 0
+int next() { int c = ++counter return c }  // `return` ends the statement like a newline
+
+void refs() {
+    Point ps[3] = {{1, 2}, {3, 4}, {5, 6}}
+    Point &last = ps[2]
+    last.x = 50
+    auto &first = ps[0]
+    first = last
+    int &y = ps[1].y
+    y += 100
+    const int &seen = counter
+    counter = 7
+    int[] view = (int[]){9, 8}
+    int &head = view[0]
+    head++
+    print({ps[0].x} {ps[0].y} {ps[2].x} {ps[1].y} {seen} {view[0]}\n)
+}
+
+void conditions() {
+    if (int v = next(); v > 100) print(big {v}\n)
+    else print(small {v}\n)
+    v = 0
+    if (v = next()) print(v is {v}\n)
+    switch (w = next(); w) {
+        case 10:
+            print(ten {w}\n)
+            break
+        default:
+            print(w {w}\n)
+    }
+}
+
+void search(int[] xs, int want) {
+    found = -1
+    rows:
+    for (i = 0; i < 3; i++) {
+        for (x : xs) {
+            if (x + i * 10 == want) {
+                found = i
+                break rows
+            }
+            if (x > 2) continue rows
+        }
+    }
+    print(found {found}\n)
+}
+
+p = Point.diagonal(4)
+b = Box.twice(unrelated * 7)
+defer print(bye {b}\n)
+q = Point.at(1, 2)
+print({p.sum()} {Point.made()} {q.sum()}\n)
+refs()
+conditions()
+int xs[] = {1, 2, 3}
+search(xs, 12)
+search(xs, 99)
+for (i = 0; i < 2; i++) {
+    defer print(done {i}\n)
+    print(loop {i}\n)
+}

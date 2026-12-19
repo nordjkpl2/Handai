@@ -1,0 +1,7 @@
+// expect-error: sort orders a slice or an array
+using <std>
+int main() {
+    int x = 1
+    int* p = &x
+    sort(p)
+}

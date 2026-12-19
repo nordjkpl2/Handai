@@ -1,0 +1,40 @@
+using <std>
+
+struct Point { int x; int y }
+
+owned<Point> make(int x, int y) { return owned(Point{x, y}) }
+
+int sum(Point* p) { return p->x + p->y }
+
+// it keeps its argument, so hn infers `take` without it being written
+owned<Point> pass(owned<Point> p) {
+    q = p
+    q.x += 1
+    return q
+}
+
+void consume(take owned<Point> p) { print("consumed {}\n", p.x) }
+
+void ignore(take owned<Point> p) {}
+
+int main() {
+    a = make(1, 2)
+    print("{} {}\n", a.x, sum(a))
+    b = pass(a)
+    print("{}\n", b.x)
+    consume(b)
+
+    owned<int> n = owned(5)
+    for (i = 0; i < 3; i++) *n += i
+    print("{}\n", *n)
+
+    c = make(3, 4)
+    c = make(5, 6)
+    c = pass(c)
+    print("{} {}\n", c.x, c.y)
+
+    ignore(make(7, 8))
+    d = owned(2.5)
+    print("{}\n", *d)
+    return 0
+}

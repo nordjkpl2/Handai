@@ -1,0 +1,6 @@
+// expect-error: is a variant of 'Pay'
+enum Pay { Cash, Card(int last4) }
+int main() {
+    x = 3
+    return x == Cash
+}

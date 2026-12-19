@@ -1,0 +1,14 @@
+// `static` is private to its file, and files that use each other may hold each other's types by value.
+using <std> "mod/left.hn"
+
+static int calls = 1
+static int step(int v) { return v * 10 }
+
+int main() {
+    calls = step(calls)
+    print(mine {calls} left {left_run()} right {right_run()}\n)
+    print(mine {step(calls)} left {left_run()} right {right_run()}\n)
+    Pair p = {{1}, {2}, {{3}, {{4}, {5}}}}
+    print(pair {p.a.w} {p.leaf.h} {p.r.size.w} {p.r.more[1].w}\n)
+    return 0
+}

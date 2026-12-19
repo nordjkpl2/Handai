@@ -1,0 +1,7 @@
+// expect-error: 'p' is freed by drop: every value it holds must be freed the same way
+#include <stdlib.h>
+void drop(int* p) { free(p) }
+int main() {
+    p = owned((int*)malloc(4), drop)
+    p = owned(1)
+}

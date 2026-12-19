@@ -1,0 +1,14 @@
+// owned<T> of a type declared inside a function.
+using <std>
+
+int main() {
+    struct Pair { int a; int b; }
+    typedef struct { int c; } One
+    Pair v = {1, 2}
+    One w = {4}
+    p = owned(v)
+    q = owned(w)
+    int sum = p.a + p.b + q.c
+    print("{}\n", sum)
+    return 0
+}

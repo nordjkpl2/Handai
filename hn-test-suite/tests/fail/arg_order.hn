@@ -1,0 +1,7 @@
+// expect-warning: depend on their order
+#include <stdio.h>
+static int calls = 0
+int next() { calls++; return calls }
+main {
+    printf("%d %d\n", next(), calls)
+}

@@ -1,0 +1,5 @@
+// expect-error: 'x' is local to the top-level code
+using <std>
+x = 1
+void f() { x += 1 }
+print({x})

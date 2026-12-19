@@ -1,0 +1,7 @@
+// expect-error: cannot initialize
+using <std>
+int main() {
+    double a[2] = {1, 2}
+    int[] s = a
+    return s.len
+}

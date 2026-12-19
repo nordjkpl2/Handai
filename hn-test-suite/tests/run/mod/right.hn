@@ -1,0 +1,15 @@
+using <std>
+using "left.hn"
+
+static int calls = 200
+static int step(int v) { return v + 2 }
+
+typedef struct { int h; } Leaf
+
+struct Right { Size size; Size more[2]; }
+
+int right_run() {
+    calls = step(calls)
+    int (*f)(int) = step
+    return f(calls)
+}

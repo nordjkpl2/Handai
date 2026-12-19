@@ -1,0 +1,27 @@
+// A C++ class can't cross the boundary as is: templates, name mangling and exceptions get
+// in the way. So the C++ side exposes a small extern "C" shim, and Handainan wraps it
+// in an owned value that is cleaned up at a known point.
+//
+//   // shim.cpp (C++)
+//   extern "C" Counter* counter_new()               { return new Counter(); }
+//   extern "C" void     counter_hit(Counter* c)     { c->hit(); }
+//   extern "C" unsigned long long counter_get(const Counter*) { ... }
+//   extern "C" void     counter_free(Counter* c)    { delete c; }   // must not throw across the boundary
+
+using <std>
+
+extern "C" {
+    struct Counter;                                   // opaque: only C++ knows its layout
+    Counter* counter_new();
+    void counter_hit(Counter* c);
+    unsigned long long counter_get(const Counter* c);
+    void counter_free(Counter* c);
+}
+
+c = owned(counter_new(), counter_free)            // counter_free runs right after the last use of c
+for (i : 0..10) counter_hit(c.ptr())
+print(hits: {counter_get(c.ptr())}\n)            // last use, so c is freed here (an early return would free it too)
+
+// Going the other way, from C++ into Handainan, is planned for phase 6: export "C"
+// functions will get a generated handainan.hpp with the extern "C" block written for you.
+// Cost: the shim adds one direct call. Nothing is marshalled or allocated.

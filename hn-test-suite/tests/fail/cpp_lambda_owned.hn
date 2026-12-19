@@ -1,0 +1,8 @@
+// expect-error: a lambda cannot capture the owned<T>
+// The lambda could run after the value is freed.
+#include <functional>
+int main() {
+    p = owned(1)
+    std::function<int()> f = [&] { return *p; }
+    return f()
+}

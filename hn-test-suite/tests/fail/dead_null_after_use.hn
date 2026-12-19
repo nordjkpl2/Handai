@@ -1,0 +1,7 @@
+// expect-warning: tests 'p' for null after it was already used (line 3)
+int get(int* p) {
+    int v = *p
+    if (p == 0) return -1
+    return v
+}
+int main() { int x = 3; return get(&x) == 3 ? 0 : 1 }

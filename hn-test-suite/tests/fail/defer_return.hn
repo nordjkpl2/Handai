@@ -1,0 +1,5 @@
+// expect-error: 'return' cannot leave a defer
+int main() {
+    defer return 1
+    return 0
+}

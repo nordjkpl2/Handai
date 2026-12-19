@@ -1,0 +1,35 @@
+using <std><thread>
+
+struct Job  { unsigned int id; vec<unsigned char> payload; }
+struct Done { unsigned int id; unsigned long long checksum; }
+
+void worker(take rx<Job> jobs, take tx<Done> results) {
+    for (job : jobs) {                        // ends once every sender has been dropped
+        results.send(job.id, hash(job.payload))
+    }
+}
+
+main {
+    (job_tx, job_rx) = chan<Job>(64)
+    (res_tx, res_rx) = chan<Done>(64)
+
+    table = freeze(load_table())              // frozen: every thread reads the same copy, without locks
+
+    scope {                                   // all threads end before this block does
+        for (t : 0..4) spawn worker(job_rx.clone(), res_tx.clone())
+
+        for (unsigned int i : 0..100) {
+            job_tx.send(i, make_payload(i))   // the payload moves into the queue; i can't use it after this
+        }
+        drop(job_tx)
+        drop(res_tx)
+
+        for (r : res_rx) print({r.id} -> {r.checksum}\n)
+    }
+}
+
+// What gets rejected: using a value after sending it (see reject/send_then_use.hn).
+// Cost: threads share nothing, so the data needs no mutex or atomics. Only the queue's
+// own cursors are synchronized. A send moves the value's bytes, or just its slot when it
+// is stored inline, and never makes a deep copy. Frozen data can't change while it
+// lives, so reading it needs no synchronization either.

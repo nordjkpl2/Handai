@@ -1,0 +1,13 @@
+// expect-error: no longer exists here
+using <std>
+
+struct Buf { int n; int data[4] }
+int main() {
+    int a[2] = {1, 2}
+    int[] s = a
+    {
+        int b[2] = {3, 4}
+        s = b
+    }
+    print("{}\n", s[0])
+}

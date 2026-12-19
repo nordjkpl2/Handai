@@ -1,0 +1,3 @@
+// correct: change two elements of one array at once
+void swap(mut int a, mut int b) { t = a; a = b; b = t }
+int main() { int v[2] = {1, 2}; swap(v[0], v[1]); return v[0] - 2 }

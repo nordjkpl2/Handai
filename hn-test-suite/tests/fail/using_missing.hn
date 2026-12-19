@@ -1,0 +1,3 @@
+// expect-error: cannot find 'nowhere.hn'
+using "nowhere.hn"
+int main() { return 0 }

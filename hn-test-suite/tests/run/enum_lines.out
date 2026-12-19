@@ -1,0 +1,3 @@
+tests/run/enum_lines.hn:7:9: warning: your expression `1` was cut by a line break and goes on with `-` on this line, as in C (optional: you can put `-` at the end of the line before)
+0 5 8
+card 42

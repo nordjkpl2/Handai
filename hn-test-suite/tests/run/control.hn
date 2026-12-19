@@ -1,0 +1,60 @@
+using <std>
+
+long long fib(int n) {
+    if (n < 2) return n
+    return fib(n - 1) + fib(n - 2)
+}
+
+int sign(int x) {
+    if (x > 0) return 1 else return -1
+}
+
+int first(int x) {
+    if (x) return x return 0
+}
+
+int bump(int x) {
+    { x++ return x }
+}
+
+int main() {
+    sum = 0
+    for (int i = 0; i < 5; i++) sum += i
+    print("sum = {}\n", sum)
+
+    i = 10
+    while (i > 7) { i-- }
+    print("i = {}\n", i)
+
+    print("fib(30) = {}\n", fib(30))
+
+    // newline ends a statement, but a line starting with a binary operator continues it, as in C
+    a = 1
+    b = a
+        + 5
+    print("a={} b={}\n", a, b)
+    int c = b
+        - 2
+        * 3
+    int* pc = &c
+    *pc = *pc
+        + 1          // `*pc = ...` is not `c * pc = ...`: a new statement
+    print("c={} d={}\n", c, *pc & 7)
+    int arr[3] = {1, 2, 3}
+    int e = arr
+        [2]          // `(` `[` continue, as in C
+    e
+        ++           // nothing follows: postfix, as in C
+    ++e              // an operand follows: `e++ ++e` is not C, so a new statement
+    print("e={}\n", e)
+
+    // multi-line call arguments are fine inside ()
+    print("{} {}\n",
+        a,
+        b)
+    print("100%, {{ok}}\n")
+
+    // `return` and `else` end a statement on the same line
+    print("{} {} {} {} {}\n", sign(5), sign(-5), first(7), first(0), bump(1))
+    return (sum > 5) ? 0 : 1
+}

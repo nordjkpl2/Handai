@@ -1,0 +1,31 @@
+// <simd>: f32x4 f32x8 f64x2 f64x4 i32x4 i32x8 u8x16 u8x32, plus <type>_load / <type>_store.
+// These are clang/gcc vector types, so plain `a + b`, `a < b`, `v[i]` become SSE/AVX/NEON. No intrinsics,
+// same code on x86 and ARM. 256-bit ones need -mavx2 for one instruction, otherwise it's two 128-bit ops.
+// load/store are a memcpy that compiles to a single move.
+
+typedef float    f32x4 __attribute__((vector_size(16)))
+typedef float    f32x8 __attribute__((vector_size(32)))
+typedef double   f64x2 __attribute__((vector_size(16)))
+typedef double   f64x4 __attribute__((vector_size(32)))
+typedef int      i32x4 __attribute__((vector_size(16)))
+typedef int      i32x8 __attribute__((vector_size(32)))
+typedef unsigned char u8x16 __attribute__((vector_size(16)))
+typedef unsigned char u8x32 __attribute__((vector_size(32)))
+
+f32x4 f32x4_load(const float* p) { f32x4 v; __builtin_memcpy(&v, p, sizeof v); return v }
+f32x8 f32x8_load(const float* p) { f32x8 v; __builtin_memcpy(&v, p, sizeof v); return v }
+f64x2 f64x2_load(const double* p) { f64x2 v; __builtin_memcpy(&v, p, sizeof v); return v }
+f64x4 f64x4_load(const double* p) { f64x4 v; __builtin_memcpy(&v, p, sizeof v); return v }
+i32x4 i32x4_load(const int* p) { i32x4 v; __builtin_memcpy(&v, p, sizeof v); return v }
+i32x8 i32x8_load(const int* p) { i32x8 v; __builtin_memcpy(&v, p, sizeof v); return v }
+u8x16 u8x16_load(const unsigned char* p) { u8x16 v; __builtin_memcpy(&v, p, sizeof v); return v }
+u8x32 u8x32_load(const unsigned char* p) { u8x32 v; __builtin_memcpy(&v, p, sizeof v); return v }
+
+void f32x4_store(float* p, f32x4 v) { __builtin_memcpy(p, &v, sizeof v) }
+void f32x8_store(float* p, f32x8 v) { __builtin_memcpy(p, &v, sizeof v) }
+void f64x2_store(double* p, f64x2 v) { __builtin_memcpy(p, &v, sizeof v) }
+void f64x4_store(double* p, f64x4 v) { __builtin_memcpy(p, &v, sizeof v) }
+void i32x4_store(int* p, i32x4 v) { __builtin_memcpy(p, &v, sizeof v) }
+void i32x8_store(int* p, i32x8 v) { __builtin_memcpy(p, &v, sizeof v) }
+void u8x16_store(unsigned char* p, u8x16 v) { __builtin_memcpy(p, &v, sizeof v) }
+void u8x32_store(unsigned char* p, u8x32 v) { __builtin_memcpy(p, &v, sizeof v) }

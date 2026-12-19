@@ -1,0 +1,11 @@
+// C support for language features (slices, owned<T>, parfor, ...) lives here, never in src/.
+// The compiler only knows the feature key; this file says which C file goes with it:
+//   #pragma hn feature KEY support="file.h"    (relative to this folder, copied only if KEY is used)
+// New feature: write the C here, add a line, ask for the key in src/emit/emit_c.cpp.
+
+#pragma hn feature cpp   support="cpp.h"     // a C++ program: C words that C++ spells differently, scope guards
+#pragma hn feature slice support="slice.h"   // `hn_slice`, checked indexing and sub-slices
+#pragma hn feature owned support="owned.h"   // `owned<T>`: allocation and release
+#pragma hn feature any   support="any.h"     // `{}` of a value only the C compiler can type
+#pragma hn feature par   support="par.h"     // thread pool of `parfor`
+#pragma hn feature arena support="arena.h"   // `arena a(size)`: scoped bump allocator

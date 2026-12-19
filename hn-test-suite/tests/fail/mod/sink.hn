@@ -1,0 +1,1 @@
+void sink(take owned<int> p) { }

@@ -1,0 +1,4 @@
+// expect-error: only accepted by sort_by
+int main() {
+    f = (a, b) => a < b
+}

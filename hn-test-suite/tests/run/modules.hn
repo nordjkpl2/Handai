@@ -1,0 +1,16 @@
+// Files of the project: packages and files on one line, a folder, a cycle, and one file used twice.
+using<std>"mod/shapes.hn" "mod/ping"
+using "mod/util.hn"
+
+int main() {
+    r = square(7)
+    show(r)
+    print(area {r.area()}\n)
+    Rect big = square(5000)
+    print(clamped {big.w} made {made}\n)
+    int a[4] = {1, 2, 3, 4}
+    print(sum {sum(a)} mode {mode()} kind {kind()} sides {SIDES}\n)
+    Ball b = {5}
+    print(hops {ping(b)}\n)
+    return 0
+}

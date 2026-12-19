@@ -1,0 +1,7 @@
+// expect-error: is already a member
+struct P {
+    int x
+    int x() { return 1 }
+}
+int main() { P p = {0}
+    return p.x }

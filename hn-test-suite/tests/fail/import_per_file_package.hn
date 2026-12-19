@@ -1,0 +1,3 @@
+// expect-error: 'geo_square' is from <geo>: add `using <geo>` to this file
+using <geo>"mod/geo_user.hn"
+int main() { return nine() + geo_square(1) }

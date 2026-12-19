@@ -1,0 +1,4 @@
+// expect-error: no loop or switch named 'out' around this 'break'
+int main() {
+    for (;;) break out
+}

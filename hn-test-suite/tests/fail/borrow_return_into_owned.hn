@@ -1,0 +1,9 @@
+// expect-error: points into 'b', which is freed
+using <std>
+
+struct Buf { int n; int data[4] }
+int* inner() {
+    b = owned(Buf{1})
+    return &b.n
+}
+int main() { print("{}\n", *inner()) }

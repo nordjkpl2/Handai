@@ -1,0 +1,11 @@
+// expect-warning: keeps the address of 'x' after 'f' returns
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int* g
+void f() { int x = 1; g = &x }
+int use() {
+    f()
+    return *g
+}
+int main() { return 0 }

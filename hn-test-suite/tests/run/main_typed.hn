@@ -1,0 +1,10 @@
+// `int main {` without (), and a function without a return type: `twice(int x) {`
+#include <stdio.h>
+
+twice(int x) { return x * 2 }
+show(int x) { printf("%d\n", x) }
+
+int main {
+    show(twice(21))
+    return 0
+}

@@ -1,0 +1,3 @@
+// expect-error: is a C/C++ header: use #include "stdio.h"
+using "stdio.h"
+int main() { return 0 }

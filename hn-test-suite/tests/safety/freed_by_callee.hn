@@ -1,0 +1,10 @@
+// another function frees it
+#include <stdio.h>
+#include <stdlib.h>
+void destroy(int** pp) { free(*pp); }
+int main() {
+    int* p = malloc(sizeof(int))
+    *p = 3
+    destroy(&p)
+    printf("%d\n", *p)
+}

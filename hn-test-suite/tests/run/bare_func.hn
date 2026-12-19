@@ -1,0 +1,15 @@
+#include <stdio.h>
+hello {
+    printf("oi\n");
+}
+twice {
+    return 21 * 2
+}
+half {
+    return 1.5
+}
+main {
+    hello();
+    printf("%d %g\n", twice(), half())
+    return 0;
+}

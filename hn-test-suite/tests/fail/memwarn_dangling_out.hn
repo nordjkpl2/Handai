@@ -1,0 +1,12 @@
+// expect-warning: 'b->d' keeps the address of 'x'
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct B { int* d; }
+void f(B* b) { int x = 1; b->d = &x }
+int use() {
+    B b
+    f(&b)
+    return *b.d
+}
+int main() { return 0 }

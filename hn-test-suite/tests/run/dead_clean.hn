@@ -1,0 +1,37 @@
+// correct code that the dead-check warnings must stay silent on
+#include <stdio.h>
+#include <limits.h>
+struct Node { int v; struct Node* next; };
+int sum(struct Node* n) {
+    int s = 0
+    while (n) { s += n->v; n = n->next }
+    return s
+}
+int safe(int* p) {
+    if (!p) return -1
+    return *p
+}
+int lim(int x) {
+    if (x > 10) return 10
+    x = x * 2          // x changed, so what we knew about its range no longer holds
+    if (x > 15) return 15
+    return x
+}
+int loopy(int n) {
+    int i = 0
+    int r = 0
+    if (n > 100) return -1
+    while (i < n) { if (i > 50) r++; i++ }
+    for (int j = 0; j < n; j++) { if (n > 60) r++ }
+    return r
+}
+int checked(int a, int b) {
+    if (a > 0 && b > INT_MAX - a) return -1
+    return a + b
+}
+int main() {
+    struct Node b = {2, 0}, a = {1, &b}
+    int v = 4
+    printf("%d %d %d %d %d\n", sum(&a), safe(&v), lim(7), loopy(80), checked(1, 2))
+    return 0
+}

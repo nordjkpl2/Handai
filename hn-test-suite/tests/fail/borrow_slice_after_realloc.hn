@@ -1,0 +1,13 @@
+// expect-error: used after realloc moved the memory
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main() {
+    int* p = malloc(4 * sizeof(int))
+    p[0] = 1
+    int[] s = p[0:4]
+    p = realloc(p, 800)
+    printf("%d\n", s[0])
+    free(p)
+    return 0
+}

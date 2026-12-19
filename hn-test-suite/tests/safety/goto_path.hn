@@ -1,0 +1,11 @@
+// freed twice on one path of a goto
+#include <stdlib.h>
+int f(int n) {
+    char* p = malloc(10)
+    if (n) goto out
+    free(p)
+out:
+    free(p)
+    return 0
+}
+int main() { return f(0) }

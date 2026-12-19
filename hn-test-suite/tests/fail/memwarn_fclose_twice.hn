@@ -1,0 +1,12 @@
+// expect-error: double fclose
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int bug() {
+    FILE* f = fopen("x", "r")
+    if (!f) return 0
+    fclose(f)
+    fclose(f)
+    return 0
+}
+int main() { return 0 }

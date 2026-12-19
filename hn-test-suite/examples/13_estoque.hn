@@ -1,0 +1,732 @@
+// Simulates a warehouse: products, orders, a hash index, reports and a CSV round-trip.
+// Along the way it uses struct methods, sort/sort_by, slices and sub-slices, owned<T>, defer, labeled break,
+// if (init; cond), range-for, inference, optional `;`.
+// Run: hn run examples/13_estoque.hn
+
+using <std>
+include <stdio.h><stdlib.h><string.h><stdint.h>
+
+// shortcut: enum instead of constexpr, because hn emits top-level constexpr after the structs that use it
+enum {
+    MAX_PRODUCTS = 512,
+    MAX_ORDERS   = 4096,
+    MAX_LINES    = 8,
+    NAME_LEN     = 24,
+    HASH_SIZE    = 1024,   // power of two, > 2 * MAX_PRODUCTS
+    N_CATEGORIES = 6,
+    N_DAYS       = 30,
+    N_CUSTOMERS  = 40
+}
+
+// ---------------------------------------------------------------- random (xorshift64*)
+
+struct Rng {
+    uint64_t s
+
+    uint64_t next() {
+        s ^= s >> 12
+        s ^= s << 25
+        s ^= s >> 27
+        return s * 2685821657736338717ULL
+    }
+    int range(int lo, int hi) { return lo + (int)(next() % (uint64_t)(hi - lo + 1)) }
+    int chance(int percent) { return range(1, 100) <= percent }
+}
+
+// ---------------------------------------------------------------- money in cents (no floating point)
+
+typedef long long cents
+
+void fmt_money(char* out, size_t cap, cents v) {
+    neg = v < 0
+    if (neg) v = -v
+    snprintf(out, cap, "%s%lld.%02lld", neg ? "-" : "", v / 100, v % 100)
+}
+
+// ---------------------------------------------------------------- products
+
+const char* category_names[N_CATEGORIES] = {
+    "food", "tools", "toys", "books", "garden", "office"
+}
+
+const char* name_parts_a[] = {
+    "red", "blue", "big", "small", "fast", "quiet", "solid", "light", "smart", "old", "new", "dark"
+}
+const char* name_parts_b[] = {
+    "hammer", "apple", "lamp", "chair", "pen", "kite", "shovel", "novel", "robot", "bucket", "clock", "rope"
+}
+
+struct Product {
+    int id
+    char name[NAME_LEN]
+    int category
+    cents price
+    int stock
+    int reorder_at     // restock when stock falls to this
+    int reorder_qty
+    int sold
+    cents revenue
+    int stockouts      // order lines refused for lack of stock
+
+    int needs_restock() { return stock <= reorder_at }
+    cents stock_value() { return price * stock }
+}
+
+struct Catalog {
+    Product items[MAX_PRODUCTS]
+    int count
+    int index[HASH_SIZE]   // id -> position, -1 = empty (open addressing)
+}
+
+uint32_t hash_id(int id) {
+    uint32_t h = (uint32_t)id
+    h ^= h >> 16
+    h *= 0x7feb352dU
+    h ^= h >> 15
+    h *= 0x846ca68bU
+    h ^= h >> 16
+    return h
+}
+
+void catalog_init(Catalog* c) {
+    c->count = 0
+    for (i : 0..HASH_SIZE) c->index[i] = -1
+}
+
+int catalog_insert(Catalog* c, Product p) {
+    if (c->count >= MAX_PRODUCTS) return -1
+    uint32_t h = hash_id(p.id) & (HASH_SIZE - 1)
+    while (c->index[h] >= 0) {
+        if (c->items[c->index[h]].id == p.id) return -1   // duplicate id
+        h = (h + 1) & (HASH_SIZE - 1)
+    }
+    pos = c->count++
+    c->items[pos] = p
+    c->index[h] = pos
+    return pos
+}
+
+Product* catalog_find(Catalog* c, int id) {
+    uint32_t h = hash_id(id) & (HASH_SIZE - 1)
+    while (c->index[h] >= 0) {
+        Product* p = &c->items[c->index[h]]
+        if (p->id == id) return p
+        h = (h + 1) & (HASH_SIZE - 1)
+    }
+    return nullptr
+}
+
+// positions change when items[] is reordered: rebuild after sorting
+void catalog_reindex(Catalog* c) {
+    for (i : 0..HASH_SIZE) c->index[i] = -1
+    for (pos : 0..c->count) {
+        uint32_t h = hash_id(c->items[pos].id) & (HASH_SIZE - 1)
+        while (c->index[h] >= 0) h = (h + 1) & (HASH_SIZE - 1)
+        c->index[h] = pos
+    }
+}
+
+void make_catalog(Catalog* c, Rng* rng, int n) {
+    catalog_init(c)
+    int id = 1000
+    while (c->count < n) {
+        Product p
+        memset(&p, 0, sizeof(p))
+        id += rng->range(1, 7)
+        p.id = id
+        a = name_parts_a[rng->range(0, 11)]
+        b = name_parts_b[rng->range(0, 11)]
+        snprintf(p.name, NAME_LEN, "%s %s", a, b)
+        p.category = rng->range(0, N_CATEGORIES - 1)
+        p.price = rng->range(99, 25000)
+        p.stock = rng->range(0, 80)
+        p.reorder_at = rng->range(2, 10)
+        p.reorder_qty = rng->range(20, 60)
+        catalog_insert(c, p)
+    }
+}
+
+// ---------------------------------------------------------------- orders
+
+enum OrderState { PENDING, SHIPPED, PARTIAL, REJECTED }
+
+const char* state_name(int s) {
+    switch (s) {
+    case PENDING:  return "pending"
+    case SHIPPED:  return "shipped"
+    case PARTIAL:  return "partial"
+    default:       return "rejected"
+    }
+}
+
+struct OrderLine {
+    int product_id
+    int qty
+    int shipped
+    cents unit_price
+}
+
+struct Order {
+    int id
+    int day
+    int customer
+    OrderLine lines[MAX_LINES]
+    int nlines
+    int state
+    cents total
+    cents discount
+
+    int units() {
+        int u = 0
+        for (i : 0..nlines) u += lines[i].shipped
+        return u
+    }
+}
+
+struct Book {
+    Order orders[MAX_ORDERS]
+    int count
+}
+
+int make_order(Book* b, Catalog* c, Rng* rng, int day) {
+    if (b->count >= MAX_ORDERS) return -1
+    Order* o = &b->orders[b->count]
+    memset(o, 0, sizeof(*o))
+    o->id = 50000 + b->count
+    o->day = day
+    o->customer = rng->range(1, N_CUSTOMERS)
+    o->state = PENDING
+    n = rng->range(1, MAX_LINES)
+    for (i : 0..n) {
+        Product* p = &c->items[rng->range(0, c->count - 1)]
+        // no repeated product inside one order: merge quantities instead
+        int merged = 0
+        for (j : 0..o->nlines) {
+            if (o->lines[j].product_id == p->id) {
+                o->lines[j].qty += rng->range(1, 5)
+                merged = 1
+                break
+            }
+        }
+        if (merged) continue
+        OrderLine &l = o->lines[o->nlines++]
+        l.product_id = p->id
+        l.qty = rng->range(1, 5)
+        l.unit_price = p->price
+    }
+    return b->count++
+}
+
+// volume discount: 5% over 10 units, 10% over 25 units (whole order, shipped units only)
+cents discount_for(int units, cents gross) {
+    if (units > 25) return gross / 10
+    if (units > 10) return gross / 20
+    return 0
+}
+
+// ship what we can; partial shipping is allowed only for loyal customers (id <= 10)
+void fulfill(Order* o, Catalog* c) {
+    loyal = o->customer <= 10
+    int all = 1
+    int any = 0
+    // first pass: can the whole order ship?
+    for (i : 0..o->nlines) {
+        Product* p = catalog_find(c, o->lines[i].product_id)
+        if (!p || p->stock < o->lines[i].qty) all = 0
+    }
+    if (!all && !loyal) {
+        o->state = REJECTED
+        for (i : 0..o->nlines)
+            if (Product* p = catalog_find(c, o->lines[i].product_id); p && p->stock < o->lines[i].qty)
+                p->stockouts++
+        return
+    }
+    cents gross = 0
+    for (i : 0..o->nlines) {
+        OrderLine &l = o->lines[i]
+        Product* p = catalog_find(c, l.product_id)
+        if !p continue
+        take = l.qty <= p->stock ? l.qty : p->stock
+        if (take < l.qty) p->stockouts++
+        p->stock -= take
+        p->sold += take
+        l.shipped = take
+        line_total = (cents)take * l.unit_price
+        p->revenue += line_total
+        gross += line_total
+        if (take > 0) any = 1
+    }
+    o->discount = discount_for(o->units(), gross)
+    o->total = gross - o->discount
+    if !any o->state = REJECTED
+    else o->state = all ? SHIPPED : PARTIAL
+}
+
+// end of day: restock everything at or below its reorder point; returns units bought
+int restock(Catalog* c, cents* spent) {
+    int units = 0
+    for (i : 0..c->count) {
+        Product &p = c->items[i]
+        if (p.needs_restock()) {
+            p.stock += p.reorder_qty
+            units += p.reorder_qty
+            *spent += (cents)p.reorder_qty * (p.price * 6 / 10)   // buy at 60% of the price
+        }
+    }
+    return units
+}
+
+// ---------------------------------------------------------------- statistics
+
+struct DayStats {
+    int day
+    int orders
+    int shipped
+    int partial
+    int rejected
+    cents revenue
+    cents restock_cost
+    int restock_units
+}
+
+struct CustomerStats {
+    int customer
+    int orders
+    cents spent
+    int units
+}
+
+long long sum_ll(long long[] xs) {
+    long long s = 0
+    for (x : xs) s += x
+    return s
+}
+
+long long max_ll(long long[] xs) {
+    long long m = xs[0]
+    for (x : xs) if (x > m) m = x
+    return m
+}
+
+// median of a copy (sorts in place, so callers pass scratch memory)
+long long median_ll(long long[] xs) {
+    sort(xs)
+    n = xs.len
+    if (n == 0) return 0
+    if (n % 2) return xs[n / 2]
+    return (xs[n / 2 - 1] + xs[n / 2]) / 2
+}
+
+// moving average over a window, written into out (same length as xs)
+void moving_avg(long long[] xs, long long[] out, int window) {
+    long long acc = 0
+    for (i : 0..xs.len) {
+        acc += xs[i]
+        if (i >= (size_t)window) acc -= xs[i - window]
+        span = i + 1 < (size_t)window ? i + 1 : (size_t)window
+        out[i] = acc / (long long)span
+    }
+}
+
+// ---------------------------------------------------------------- reports
+
+void bar(long long v, long long max, int width) {
+    n = max > 0 ? (int)(v * width / max) : 0
+    for (i : 0..n) print("#")
+    for (i : n..width) print(".")
+}
+
+void report_days(DayStats[] days) {
+    print("\n-- daily sales -------------------------------------------\n")
+    print(" day  orders  ship  part  rej      revenue\n")
+    long long rev[N_DAYS]
+    for (i : 0..days.len) rev[i] = days[i].revenue
+    long long[] revs = {rev, days.len}
+    top = max_ll(revs)
+    char buf[32]
+    for (d : days) {
+        fmt_money(buf, sizeof(buf), d.revenue)
+        print(" {}  {}  {}  {}  {}  {}  ", d.day, d.orders, d.shipped, d.partial, d.rejected, buf)
+        bar(d.revenue, top, 30)
+        print("\n")
+    }
+    long long avg[N_DAYS]
+    long long[] avgs = {avg, days.len}
+    moving_avg(revs, avgs, 7)
+    fmt_money(buf, sizeof(buf), avgs[days.len - 1])
+    print("7-day moving average at the end: {}\n", buf)
+
+    long long scratch[N_DAYS]
+    memcpy(scratch, rev, sizeof(long long) * days.len)
+    long long[] sc = {scratch, days.len}
+    fmt_money(buf, sizeof(buf), median_ll(sc))
+    print("median daily revenue: {}\n", buf)
+}
+
+void report_top_products(Catalog* c, int n) {
+    print("\n-- top {} products by revenue ----------------------------\n", n)
+    sort_by(c->items, (a, b) => a.revenue > b.revenue)
+    catalog_reindex(c)
+    char price[32]
+    char rev[32]
+    Product[] all = {c->items, (size_t)c->count}
+    Product[] top = all[:(size_t)n]
+    for (p : top) {
+        fmt_money(price, sizeof(price), p.price)
+        fmt_money(rev, sizeof(rev), p.revenue)
+        print("  #{}  {}  ({})  sold {} at {}  = {}\n", p.id, p.name, category_names[p.category], p.sold, price, rev)
+    }
+}
+
+void report_categories(Catalog* c) {
+    print("\n-- by category -------------------------------------------\n")
+    cents rev[N_CATEGORIES]
+    int units[N_CATEGORIES]
+    cents value[N_CATEGORIES]
+    memset(rev, 0, sizeof(rev))
+    memset(units, 0, sizeof(units))
+    memset(value, 0, sizeof(value))
+    for (i : 0..c->count) {
+        Product &p = c->items[i]
+        rev[p.category] += p.revenue
+        units[p.category] += p.sold
+        value[p.category] += p.stock_value()
+    }
+    cents top = 0
+    for (k : 0..N_CATEGORIES) if (rev[k] > top) top = rev[k]
+    char r[32]
+    char v[32]
+    for (k : 0..N_CATEGORIES) {
+        fmt_money(r, sizeof(r), rev[k])
+        fmt_money(v, sizeof(v), value[k])
+        print("  {}  units {}  revenue {}  stock value {}  ", category_names[k], units[k], r, v)
+        bar(rev[k], top, 20)
+        print("\n")
+    }
+}
+
+void report_customers(Book* b, int n) {
+    print("\n-- best {} customers --------------------------------------\n", n)
+    CustomerStats cs[N_CUSTOMERS]
+    for (i : 0..N_CUSTOMERS) {
+        cs[i].customer = i + 1
+        cs[i].orders = 0
+        cs[i].spent = 0
+        cs[i].units = 0
+    }
+    for (i : 0..b->count) {
+        Order &o = b->orders[i]
+        if (o.state == REJECTED) continue
+        CustomerStats &s = cs[o.customer - 1]
+        s.orders++
+        s.spent += o.total
+        s.units += o.units()
+    }
+    sort_by(cs, (a, b) => a.spent > b.spent)
+    char m[32]
+    for (i : 0..n) {
+        fmt_money(m, sizeof(m), cs[i].spent)
+        tag = cs[i].customer <= 10 ? " (loyal)" : ""
+        print("  customer {}{}: {} orders, {} units, {}\n", cs[i].customer, tag, cs[i].orders, cs[i].units, m)
+    }
+}
+
+void report_problems(Catalog* c) {
+    print("\n-- most stockouts -----------------------------------------\n")
+    sort_by(c->items, (a, b) => a.stockouts > b.stockouts)
+    catalog_reindex(c)
+    int shown = 0
+    for (i : 0..c->count) {
+        if (c->items[i].stockouts == 0 || shown == 5) break
+        Product &p = c->items[i]
+        print("  #{} {}: {} refused lines, reorder at {} (+{})\n", p.id, p.name, p.stockouts, p.reorder_at, p.reorder_qty)
+        shown++
+    }
+    if (shown == 0) print("  none\n")
+}
+
+// ---------------------------------------------------------------- search
+
+// first order of a customer that contains a product, scanning day by day
+int find_order(Book* b, int customer, int product_id) {
+    int found = -1
+    search:
+    for (i : 0..b->count) {
+        Order &o = b->orders[i]
+        if (o.customer != customer) continue
+        for (j : 0..o.nlines) {
+            if (o.lines[j].product_id == product_id) {
+                found = i
+                break search
+            }
+        }
+    }
+    return found
+}
+
+// binary search on a sorted id array
+int bsearch_id(int[] ids, int id) {
+    size_t lo = 0
+    size_t hi = ids.len
+    while (lo < hi) {
+        mid = lo + (hi - lo) / 2
+        if (ids[mid] < id) lo = mid + 1
+        else hi = mid
+    }
+    return lo < ids.len && ids[lo] == id ? (int)lo : -1
+}
+
+// ---------------------------------------------------------------- CSV round-trip
+
+int save_csv(Catalog* c, const char* path) {
+    FILE* f = fopen(path, "w")
+    if !f return 0
+    defer fclose(f)
+    fprintf(f, "id,name,category,price,stock,sold\n")
+    for (i : 0..c->count) {
+        Product &p = c->items[i]
+        fprintf(f, "%d,%s,%d,%lld,%d,%d\n", p.id, p.name, p.category, p.price, p.stock, p.sold)
+    }
+    return 1
+}
+
+// splits one line in place at commas; returns the field count
+int split_csv(char* line, char** fields, int max) {
+    int n = 0
+    fields[n++] = line
+    for (char* s = line; *s && n < max; s++) {
+        if (*s == ',') {
+            *s = 0
+            fields[n++] = s + 1
+        }
+        if (*s == '\n' || *s == '\r') *s = 0
+    }
+    return n
+}
+
+struct Loaded {
+    int rows
+    long long stock_total
+    long long sold_total
+    cents value
+}
+
+// reads the file back into a catalog on the heap; owned<T> frees it after its last use
+int load_csv(const char* path, Loaded* out) {
+    FILE* f = fopen(path, "r")
+    if !f return 0
+    defer fclose(f)
+    char line[256]
+    if (!fgets(line, sizeof(line), f)) return 0   // header
+    out->rows = 0
+    out->stock_total = 0
+    out->sold_total = 0
+    out->value = 0
+    while (fgets(line, sizeof(line), f)) {
+        char* fields[8]
+        if (split_csv(line, fields, 8) != 6) return 0
+        price = atoll(fields[3])
+        stock = atoi(fields[4])
+        out->rows++
+        out->stock_total += stock
+        out->sold_total += atoi(fields[5])
+        out->value += price * stock
+    }
+    return 1
+}
+
+// ---------------------------------------------------------------- self-checks
+
+int check(int cond, const char* what) {
+    if !cond print("  CHECK FAILED: {}\n", what)
+    return cond
+}
+
+int self_test() {
+    print("-- self-test ---------------------------------------------\n")
+    int ok = 1
+    char buf[32]
+    fmt_money(buf, sizeof(buf), 123456)
+    ok &= check(strcmp(buf, "1234.56") == 0, "money format")
+    fmt_money(buf, sizeof(buf), -5)
+    ok &= check(strcmp(buf, "-0.05") == 0, "negative money")
+
+    ok &= check(discount_for(5, 10000) == 0, "no discount")
+    ok &= check(discount_for(11, 10000) == 500, "5% discount")
+    ok &= check(discount_for(26, 10000) == 1000, "10% discount")
+
+    long long v[] = {5, 1, 4, 2, 3}
+    long long[] vs = v
+    ok &= check(median_ll(vs) == 3, "median odd")
+    ok &= check(v[0] == 1 && v[4] == 5, "median sorts in place")
+    long long w[] = {10, 20, 30, 40}
+    long long[] ws = w
+    ok &= check(median_ll(ws) == 25, "median even")
+    ok &= check(sum_ll(ws) == 100, "sum")
+
+    long long ma[4]
+    long long[] mas = ma
+    moving_avg(ws, mas, 2)
+    ok &= check(ma[0] == 10 && ma[1] == 15 && ma[3] == 35, "moving average")
+
+    int ids[] = {3, 8, 15, 21, 40}
+    int[] is = ids
+    ok &= check(bsearch_id(is, 21) == 3, "binary search hit")
+    ok &= check(bsearch_id(is, 4) == -1, "binary search miss")
+    ok &= check(bsearch_id(is[1:4], 15) == 1, "binary search on a sub-slice")
+
+    // hash table: insert, find, duplicate, reindex after sort
+    owned<Catalog> c = owned((Catalog){0})
+    catalog_init(c.ptr())
+    for (i : 0..100) {
+        Product p
+        memset(&p, 0, sizeof(p))
+        p.id = 7 + i * 13
+        p.revenue = i
+        catalog_insert(c.ptr(), p)
+    }
+    Product dup
+    memset(&dup, 0, sizeof(dup))
+    dup.id = 7
+    ok &= check(catalog_insert(c.ptr(), dup) == -1, "duplicate id refused")
+    ok &= check(catalog_find(c.ptr(), 7 + 50 * 13) != nullptr, "find")
+    ok &= check(catalog_find(c.ptr(), 8) == nullptr, "find missing")
+    sort_by(c.ptr()->items, (a, b) => a.revenue > b.revenue)
+    catalog_reindex(c.ptr())
+    Product* p = catalog_find(c.ptr(), 7 + 50 * 13)
+    ok &= check(p && p->revenue == 50, "find after reindex")
+
+    Rng r = {42}
+    int lo = 100
+    int hi = 0
+    for (i : 0..10000) {
+        x = r.range(1, 6)
+        if (x < lo) lo = x
+        if (x > hi) hi = x
+    }
+    ok &= check(lo == 1 && hi == 6, "rng range")
+
+    print("  {}\n", ok ? "all checks passed" : "SOME CHECKS FAILED")
+    return ok
+}
+
+// ---------------------------------------------------------------- simulation
+
+// the big tables are globals, so they need neither the heap nor 1 MB stack frames
+Catalog g_catalog
+Book g_book
+DayStats g_days[N_DAYS]
+
+int main(int argc, char** argv) {
+    if !self_test() return 1
+
+    uint64_t seed = argc > 1 ? strtoull(argv[1], nullptr, 10) : 20261213
+    Rng rng = {seed}
+    print("\n-- simulation: {} days, seed {} ---------------------\n", N_DAYS, seed)
+
+    make_catalog(&g_catalog, &rng, 200)
+    cents start_value = 0
+    for (i : 0..g_catalog.count) start_value += g_catalog.items[i].stock_value()
+
+    g_book.count = 0
+    cents total_restock = 0
+    for (day : 1..=N_DAYS) {
+        DayStats &d = g_days[day - 1]
+        memset(&d, 0, sizeof(d))
+        d.day = day
+        // weekends are busier
+        n_orders = (day % 7 == 6 || day % 7 == 0) ? rng.range(80, 120) : rng.range(40, 80)
+        for (k : 0..n_orders) {
+            idx = make_order(&g_book, &g_catalog, &rng, day)
+            if (idx < 0) break
+            Order* o = &g_book.orders[idx]
+            fulfill(o, &g_catalog)
+            d.orders++
+            switch (o->state) {
+            case SHIPPED:  d.shipped++; break
+            case PARTIAL:  d.partial++; break
+            case REJECTED: d.rejected++; break
+            }
+            d.revenue += o->total
+        }
+        cents spent = 0
+        d.restock_units = restock(&g_catalog, &spent)
+        d.restock_cost = spent
+        total_restock += spent
+    }
+
+    DayStats[] days = g_days
+    report_days(days)
+    report_categories(&g_catalog)
+    report_customers(&g_book, 5)
+    report_problems(&g_catalog)
+    report_top_products(&g_catalog, 10)
+
+    cents revenue = 0
+    cents discounts = 0
+    int counts[4] = {0, 0, 0, 0}
+    for (i : 0..g_book.count) {
+        Order &o = g_book.orders[i]
+        revenue += o.total
+        discounts += o.discount
+        counts[o.state]++
+    }
+    cents end_value = 0
+    for (i : 0..g_catalog.count) end_value += g_catalog.items[i].stock_value()
+
+    char a[32]
+    char b[32]
+    char c[32]
+    print("\n-- totals ------------------------------------------------\n")
+    print("  orders: {}  ({} {}, {} {}, {} {})\n", g_book.count,
+          counts[SHIPPED], state_name(SHIPPED), counts[PARTIAL], state_name(PARTIAL),
+          counts[REJECTED], state_name(REJECTED))
+    fmt_money(a, sizeof(a), revenue)
+    fmt_money(b, sizeof(b), discounts)
+    fmt_money(c, sizeof(c), total_restock)
+    print("  revenue {}  (discounts {}),  restock cost {}\n", a, b, c)
+    fmt_money(a, sizeof(a), start_value)
+    fmt_money(b, sizeof(b), end_value)
+    print("  stock value: start {}, end {}\n", a, b)
+
+    // look one order up by customer + product
+    Order &first = g_book.orders[0]
+    if (int at = find_order(&g_book, first.customer, first.lines[0].product_id); at >= 0)
+        print("  first order of customer {} with product #{}: #{} on day {}\n",
+              first.customer, first.lines[0].product_id, g_book.orders[at].id, g_book.orders[at].day)
+
+    // sorted id list + binary search
+    int ids[MAX_PRODUCTS]
+    for (i : 0..g_catalog.count) ids[i] = g_catalog.items[i].id
+    int[] idv = {ids, (size_t)g_catalog.count}
+    sort(idv)
+    probe = idv[idv.len / 2]
+    print("  binary search for #{}: position {} of {}\n", probe, bsearch_id(idv, probe), idv.len)
+
+    // CSV round-trip: what we save must read back the same
+    path = "estoque.csv"
+    if !save_csv(&g_catalog, path) {
+        print("cannot write {}\n", path)
+        return 1
+    }
+    Loaded l
+    if !load_csv(path, &l) {
+        print("cannot read {}\n", path)
+        return 1
+    }
+    remove(path)
+    long long stock_total = 0
+    long long sold_total = 0
+    for (i : 0..g_catalog.count) {
+        stock_total += g_catalog.items[i].stock
+        sold_total += g_catalog.items[i].sold
+    }
+    same = l.rows == g_catalog.count && l.stock_total == stock_total && l.sold_total == sold_total && l.value == end_value
+    print("  csv round-trip: {} rows, {}\n", l.rows, same ? "identical" : "MISMATCH")
+    return same ? 0 : 1
+}
+
+// Cost: finding a product is one hash plus a short linear probe, and ids are ints, so no
+// string is ever hashed. Money is kept in integer cents: no float rounding, and each add
+// is one instruction. sort_by inlines the comparator instead of calling back per compare
+// like qsort. The only heap allocation is the owned<Catalog> in self_test, freed after its last use.

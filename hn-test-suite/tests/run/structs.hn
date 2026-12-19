@@ -1,0 +1,50 @@
+using <std>
+
+struct Point { int x; int y; }
+
+struct Rect {
+    Point min
+    Point max
+    int tags[3]
+}
+
+enum Color { RED, GREEN = 5, BLUE }
+
+typedef struct { double w; double h; } Size;
+
+typedef struct Node {
+    int val;
+    struct Node* next;
+} Node;
+
+int area(Rect r) {
+    return (r.max.x - r.min.x) * (r.max.y - r.min.y)
+}
+
+void bump(Point* p) {
+    p->x += 10
+    p->y++
+}
+
+int main() {
+    Point p = {1, 2}
+    Point q = {.y = 7, .x = 3}
+    Rect r = {{0, 0}, {4, 5}, {1, 2, 3}}
+    print("{} {} {} {}\n", p.x, p.y, q.x, q.y)
+    print("area {}\n", area(r))
+    bump(&p)
+    print("{} {}\n", p.x, p.y)
+    c = BLUE
+    print("color {} {}\n", c, GREEN)
+    Size s = {2.5, 4.0}
+    print("{}\n", s.w * s.h)
+    Node b = {2, 0}
+    Node a = {1, &b}
+    print("{} {}\n", a.val, a.next->val)
+    z = (Point){9, 8}
+    print("{} {}\n", z.x, z.y)
+    print("sizeof {}\n", sizeof(Point))
+    r.tags[1] = 40
+    print("{}\n", r.tags[0] + r.tags[1] + r.tags[2])
+    return 0
+}

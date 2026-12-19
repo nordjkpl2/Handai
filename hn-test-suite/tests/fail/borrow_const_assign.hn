@@ -1,0 +1,9 @@
+// expect-error: it is const
+using <std>
+
+struct Buf { int n; int data[4] }
+int main() {
+    const x = 5
+    x = 6
+    print("{}\n", x)
+}

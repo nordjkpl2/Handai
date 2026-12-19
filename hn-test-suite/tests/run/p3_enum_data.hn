@@ -1,0 +1,40 @@
+using <std>
+
+enum Payment {
+    Cash,
+    Card(unsigned short last4),
+    Wire(int amount, int fee),
+}
+
+struct Order { int id; Payment pay; }
+
+int cost(Payment p) {
+    switch (p) {
+        case Cash:
+            return 0
+        case Card(last4):
+            return last4
+        case Wire(amount, fee):
+            return amount + fee
+    }
+    return -1
+}
+
+Payment pick(int n) {
+    if (n == 0) return Cash
+    if (n == 1) return Card(4242)
+    return Wire(100, 5)
+}
+
+int main() {
+    Order o = { .id = 1, .pay = Card(4242) }
+    print("{}\n", cost(o.pay))
+    print("{}\n", cost(Cash))
+    print("{}\n", cost(pick(2)))
+    switch (pick(1)) {
+        case Cash: print("cash\n"); break
+        case Card(n): print("card {}\n", n); break
+        default: print("other\n"); break
+    }
+    return 0
+}

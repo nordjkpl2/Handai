@@ -1,0 +1,6 @@
+// expect-error: cannot modify 'x': it is const
+int main() {
+    const x = 1
+    int &r = x
+    r = 2
+}

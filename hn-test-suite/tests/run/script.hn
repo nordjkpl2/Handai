@@ -1,0 +1,18 @@
+// top-level code is main, no function needed
+using <std>
+
+int calls = 0          // typed, with a constant value, so it's a global as in C
+
+int twice(int n) { calls++; return n * 2 }
+
+x = 5
+x = twice(x)
+int y = twice(x)       // needs a call to get its value, so it's a local of the top-level code
+const limit = 3
+int buf[limit]
+for (i = 0; i < limit; i++) buf[i] = i + y
+
+print("{} {} {} {}\n", x, y, calls, buf[2])
+if (x > 3) { print("big\n") }
+;
+return 0

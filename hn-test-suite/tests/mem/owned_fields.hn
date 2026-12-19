@@ -1,0 +1,35 @@
+// A struct with owned<T> fields owns them: freed at its end, moved on copy, a new field frees the old one.
+using <std>
+
+struct Pair { owned<int> a; owned<int> b; int n }
+
+Pair make(int x) {
+    p = Pair{owned(x), owned(x * 2), 1}
+    return p
+}
+
+int total(Pair p) { return *p.a + *p.b + p.n }   // lent: the caller still frees
+
+void keep(Pair p) {                                // taken: freed here
+    q = p
+    print("kept {}\n", *q.a)
+}
+
+int main() {
+    p = make(3)
+    print("{}\n", total(p))
+    p.a = owned(10)                                // the old 3 is freed
+    print("{}\n", total(p))
+    q = p                                          // p is moved
+    print("{}\n", *q.b)
+    keep(q)
+    e = Pair{}                                     // empty fields: free(NULL)
+    e.b = owned(5)
+    print("{}\n", *e.b)
+    for (i = 0; i < 3; i++) {
+        t = make(i)
+        t.b = owned(i + 100)
+        print("{} {}\n", *t.a, *t.b)
+    }
+    return 0
+}

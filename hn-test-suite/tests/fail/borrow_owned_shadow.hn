@@ -1,0 +1,11 @@
+// expect-error: hides the owned<T>
+using <std>
+
+struct Buf { int n; int data[4] }
+int main() {
+    b = owned(Buf{1})
+    if (b.n) {
+        int b = 2
+        print("{}\n", b)
+    }
+}

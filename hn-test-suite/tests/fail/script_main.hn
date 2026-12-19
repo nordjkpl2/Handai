@@ -1,0 +1,4 @@
+// expect-error: this file has a main()
+using <std>
+int main() { return 0 }
+print(oi)

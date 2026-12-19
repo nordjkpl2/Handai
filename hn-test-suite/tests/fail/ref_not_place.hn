@@ -1,0 +1,6 @@
+// expect-error: a reference needs a variable, field or element
+int f() { return 1 }
+int main() {
+    int &r = f()
+    return r
+}

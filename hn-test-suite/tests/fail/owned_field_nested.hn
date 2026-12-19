@@ -1,0 +1,4 @@
+// expect-error: inside another value is not supported yet
+struct Pair { owned<int> a; int n }
+struct Two { Pair x; Pair y }
+int main() { return 0 }

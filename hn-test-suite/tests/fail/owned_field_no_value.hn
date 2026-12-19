@@ -1,0 +1,6 @@
+// expect-error: has owned<T> fields: give it a value
+struct Pair { owned<int> a; int n }
+int main() {
+    Pair p
+    return 0
+}

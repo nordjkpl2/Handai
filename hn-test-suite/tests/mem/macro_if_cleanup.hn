@@ -1,0 +1,25 @@
+// owned<T> and defer next to a macro block (its body may run any number of times) and an #if that does not touch them.
+using <std>
+#define TWICE(i) for (int i = 0; i < 2; i++)
+#define FAST 1
+
+int sum() {
+    a = owned(1)
+    defer print("sum done\n")
+    TWICE(i) {
+        b = owned(10)
+        *a += *b
+    }
+    n = 0
+#if FAST
+    n = 5
+#else
+    n = 7
+#endif
+    return *a + n
+}
+
+int main() {
+    print("{}\n", sum())
+    return 0
+}

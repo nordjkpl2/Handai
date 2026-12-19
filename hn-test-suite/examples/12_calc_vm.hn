@@ -1,0 +1,1311 @@
+// A tiny expression language: lexer, parser, bytecode compiler and a stack VM.
+// Everything lives in fixed-size arrays, so the heap is never touched.
+// Run: hn run examples/12_calc_vm.hn
+
+using <std>
+include <string.h><stdint.h>
+
+// ---------------------------------------------------------------- limits
+
+// shortcut: enum instead of constexpr, because hn emits top-level constexpr after the structs that use it
+enum {
+    MAX_SRC = 4096,
+    MAX_TOKENS = 1024,
+    MAX_NODES = 1024,
+    MAX_CODE = 2048,
+    MAX_STACK = 256,
+    MAX_VARS = 64,
+    MAX_NAME = 32,
+    MAX_FUNCS = 32,
+    MAX_PARAMS = 4,
+    MAX_FRAMES = 64,
+}
+
+// ---------------------------------------------------------------- tokens
+
+enum Tok {
+    T_EOF,
+    T_NUM,
+    T_IDENT,
+    T_PLUS,
+    T_MINUS,
+    T_STAR,
+    T_SLASH,
+    T_PERCENT,
+    T_LPAREN,
+    T_RPAREN,
+    T_LBRACE,
+    T_RBRACE,
+    T_COMMA,
+    T_SEMI,
+    T_ASSIGN,
+    T_EQ,
+    T_NE,
+    T_LT,
+    T_LE,
+    T_GT,
+    T_GE,
+    T_AND,
+    T_OR,
+    T_NOT,
+    T_LET,
+    T_IF,
+    T_ELSE,
+    T_WHILE,
+    T_PRINT,
+    T_FN,
+    T_RETURN,
+    T_ERROR
+}
+
+struct Token {
+    int kind,start,len,line
+    long long value
+}
+
+struct Lexer {
+    const char* src
+    int pos,line
+    Token toks[MAX_TOKENS]
+    int count,failed
+}
+
+const char* tok_name(int k) {
+    switch (k) {
+    case T_EOF:     return "eof"
+    case T_NUM:     return "number"
+    case T_IDENT:   return "identifier"
+    case T_PLUS:    return "+"
+    case T_MINUS:   return "-"
+    case T_STAR:    return "*"
+    case T_SLASH:   return "/"
+    case T_PERCENT: return "%"
+    case T_LPAREN:  return "("
+    case T_RPAREN:  return ")"
+    case T_LBRACE:  return "{"
+    case T_RBRACE:  return "}"
+    case T_COMMA:   return ","
+    case T_SEMI:    return ";"
+    case T_ASSIGN:  return "="
+    case T_EQ:      return "=="
+    case T_NE:      return "!="
+    case T_LT:      return "<"
+    case T_LE:      return "<="
+    case T_GT:      return ">"
+    case T_GE:      return ">="
+    case T_AND:     return "&&"
+    case T_OR:      return "||"
+    case T_NOT:     return "!"
+    case T_LET:     return "let"
+    case T_IF:      return "if"
+    case T_ELSE:    return "else"
+    case T_WHILE:   return "while"
+    case T_PRINT:   return "print"
+    case T_FN:      return "fn"
+    case T_RETURN:  return "return"
+    default:        return "error"
+    }
+}
+
+int is_digit(char c) { return c >= '0' && c <= '9' }
+int is_alpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' }
+int is_alnum(char c) { return is_alpha(c) || is_digit(c) }
+
+int keyword(const char* s, int len) {
+    if (len == 3 && strncmp(s, "let", 3) == 0) return T_LET
+    if (len == 2 && strncmp(s, "if", 2) == 0) return T_IF
+    if (len == 4 && strncmp(s, "else", 4) == 0) return T_ELSE
+    if (len == 5 && strncmp(s, "while", 5) == 0) return T_WHILE
+    if (len == 5 && strncmp(s, "print", 5) == 0) return T_PRINT
+    if (len == 2 && strncmp(s, "fn", 2) == 0) return T_FN
+    if (len == 6 && strncmp(s, "return", 6) == 0) return T_RETURN
+    return T_IDENT
+}
+
+void lex_push(Lexer* lx, int kind, int start, int len, long long value) {
+    if (lx->count >= MAX_TOKENS) {
+        lx->failed = 1
+        return
+    }
+    Token* t = &lx->toks[lx->count++]
+    t->kind = kind
+    t->start = start
+    t->len = len
+    t->value = value
+    t->line = lx->line
+}
+
+int lex_two(Lexer* lx, char next, int two, int one) {
+    if (lx->src[lx->pos + 1] == next) {
+        lex_push(lx, two, lx->pos, 2, 0)
+        lx->pos += 2
+    } else {
+        lex_push(lx, one, lx->pos, 1, 0)
+        lx->pos += 1
+    }
+    return 1
+}
+
+int lex(Lexer* lx, const char* src) {
+    lx->src = src
+    lx->pos = 0
+    lx->line = 1
+    lx->count = 0
+    lx->failed = 0
+    for (;;) {
+        c = src[lx->pos]
+        if (c == 0) break
+        if (c == '\n') { lx->line++; lx->pos++; continue }
+        if (c == ' ' || c == '\t' || c == '\r') { lx->pos++; continue }
+        if (c == '#') {
+            while (src[lx->pos] && src[lx->pos] != '\n') lx->pos++
+            continue
+        }
+        if (is_digit(c)) {
+            start = lx->pos
+            long long v = 0
+            while (is_digit(src[lx->pos])) {
+                v = v * 10 + (src[lx->pos] - '0')
+                lx->pos++
+            }
+            lex_push(lx, T_NUM, start, lx->pos - start, v)
+            continue
+        }
+        if (is_alpha(c)) {
+            start = lx->pos
+            while (is_alnum(src[lx->pos])) lx->pos++
+            n = lx->pos - start
+            lex_push(lx, keyword(src + start, n), start, n, 0)
+            continue
+        }
+        switch (c) {
+        case '+': lex_push(lx, T_PLUS, lx->pos++, 1, 0); break
+        case '-': lex_push(lx, T_MINUS, lx->pos++, 1, 0); break
+        case '*': lex_push(lx, T_STAR, lx->pos++, 1, 0); break
+        case '/': lex_push(lx, T_SLASH, lx->pos++, 1, 0); break
+        case '%': lex_push(lx, T_PERCENT, lx->pos++, 1, 0); break
+        case '(': lex_push(lx, T_LPAREN, lx->pos++, 1, 0); break
+        case ')': lex_push(lx, T_RPAREN, lx->pos++, 1, 0); break
+        case '{': lex_push(lx, T_LBRACE, lx->pos++, 1, 0); break
+        case '}': lex_push(lx, T_RBRACE, lx->pos++, 1, 0); break
+        case ',': lex_push(lx, T_COMMA, lx->pos++, 1, 0); break
+        case ';': lex_push(lx, T_SEMI, lx->pos++, 1, 0); break
+        case '=': lex_two(lx, '=', T_EQ, T_ASSIGN); break
+        case '!': lex_two(lx, '=', T_NE, T_NOT); break
+        case '<': lex_two(lx, '=', T_LE, T_LT); break
+        case '>': lex_two(lx, '=', T_GE, T_GT); break
+        case '&':
+            if (src[lx->pos + 1] != '&') {
+                print("lex error line {}: single '&'\n", lx->line)
+                return 0
+            }
+            lex_push(lx, T_AND, lx->pos, 2, 0)
+            lx->pos += 2
+            break
+        case '|':
+            if (src[lx->pos + 1] != '|') {
+                print("lex error line {}: single '|'\n", lx->line)
+                return 0
+            }
+            lex_push(lx, T_OR, lx->pos, 2, 0)
+            lx->pos += 2
+            break
+        default:
+            print("lex error line {}: unexpected char {}\n", lx->line, (int)c)
+            return 0
+        }
+    }
+    lex_push(lx, T_EOF, lx->pos, 0, 0)
+    return !lx->failed
+}
+
+// ---------------------------------------------------------------- AST
+
+enum NodeKind {
+    N_NUM,
+    N_VAR,
+    N_NEG,
+    N_NOT,
+    N_BIN,
+    N_AND,
+    N_OR,
+    N_CALL,
+    N_ASSIGN,
+    N_LET,
+    N_PRINT,
+    N_IF,
+    N_WHILE,
+    N_BLOCK,
+    N_RETURN,
+    N_EXPR
+}
+
+struct Node {
+    int kind
+    int op          // token kind for N_BIN
+    long long value // N_NUM
+    int slot        // variable slot or function id
+    int a           // child indices (-1 = none)
+    int b
+    int c
+    int next        // sibling in a block / argument list
+    int line
+}
+
+struct Func {
+    char name[MAX_NAME]
+    int nparams
+    int body
+    int entry       // code address
+    int nlocals
+}
+
+struct Scope {
+    char names[MAX_VARS][MAX_NAME]
+    int count
+}
+
+struct Parser {
+    Lexer* lx
+    int pos
+    Node nodes[MAX_NODES]
+    int count
+    Func funcs[MAX_FUNCS]
+    int nfuncs
+    Scope globals
+    Scope locals
+    int in_func
+    int failed
+}
+
+Token* peek(Parser* p) { return &p->lx->toks[p->pos] }
+int at(Parser* p, int kind) { return p->lx->toks[p->pos].kind == kind }
+
+void parse_error(Parser* p, const char* what) {
+    if (p->failed) return
+    t = peek(p)
+    print("parse error line {}: {} (got '{}')\n", t->line, what, tok_name(t->kind))
+    p->failed = 1
+}
+
+int expect(Parser* p, int kind) {
+    if !at(p, kind) {
+        parse_error(p, tok_name(kind))
+        return 0
+    }
+    p->pos++
+    return 1
+}
+
+int new_node(Parser* p, int kind) {
+    if (p->count >= MAX_NODES) {
+        parse_error(p, "too many nodes")
+        return 0
+    }
+    i = p->count++
+    Node* n = &p->nodes[i]
+    n->kind = kind
+    n->op = 0
+    n->value = 0
+    n->slot = -1
+    n->a = -1
+    n->b = -1
+    n->c = -1
+    n->next = -1
+    n->line = peek(p)->line
+    return i
+}
+
+int name_eq(const char* a, const char* src, int len) {
+    return (int)strlen(a) == len && strncmp(a, src, len) == 0
+}
+
+int scope_find(Scope* s, const char* src, int len) {
+    for (i : 0..s->count)
+        if (name_eq(s->names[i], src, len)) return i
+    return -1
+}
+
+int scope_add(Parser* p, Scope* s, Token* t) {
+    if (s->count >= MAX_VARS) {
+        parse_error(p, "too many variables")
+        return 0
+    }
+    if (t->len >= MAX_NAME) {
+        parse_error(p, "name too long")
+        return 0
+    }
+    i = s->count++
+    memcpy(s->names[i], p->lx->src + t->start, t->len)
+    s->names[i][t->len] = 0
+    return i
+}
+
+int func_find(Parser* p, const char* src, int len) {
+    for (i : 0..p->nfuncs)
+        if (name_eq(p->funcs[i].name, src, len)) return i
+    return -1
+}
+
+// variable slot: locals are 0..63, globals are 64..127 (encoded in one int)
+int resolve(Parser* p, Token* t) {
+    src = p->lx->src + t->start
+    if (p->in_func) {
+        l = scope_find(&p->locals, src, t->len)
+        if (l >= 0) return l
+    }
+    g = scope_find(&p->globals, src, t->len)
+    if (g >= 0) return MAX_VARS + g
+    return -1
+}
+
+int parse_expr(Parser* p)
+
+int parse_primary(Parser* p) {
+    t = peek(p)
+    if (t->kind == T_NUM) {
+        n = new_node(p, N_NUM)
+        p->nodes[n].value = t->value
+        p->pos++
+        return n
+    }
+    if (t->kind == T_IDENT) {
+        p->pos++
+        if (at(p, T_LPAREN)) {
+            f = func_find(p, p->lx->src + t->start, t->len)
+            if (f < 0) {
+                p->pos--
+                parse_error(p, "unknown function")
+                return 0
+            }
+            p->pos++
+            n = new_node(p, N_CALL)
+            p->nodes[n].slot = f
+            int last = -1
+            int argc = 0
+            if !at(p, T_RPAREN) {
+                for (;;) {
+                    arg = parse_expr(p)
+                    if (p->failed) return 0
+                    if (last < 0) p->nodes[n].a = arg
+                    else p->nodes[last].next = arg
+                    last = arg
+                    argc++
+                    if !at(p, T_COMMA) break
+                    p->pos++
+                }
+            }
+            expect(p, T_RPAREN)
+            if (argc != p->funcs[f].nparams) {
+                parse_error(p, "wrong number of arguments")
+                return 0
+            }
+            return n
+        }
+        slot = resolve(p, t)
+        if (slot < 0) {
+            p->pos--
+            parse_error(p, "unknown variable")
+            return 0
+        }
+        n = new_node(p, N_VAR)
+        p->nodes[n].slot = slot
+        return n
+    }
+    if (t->kind == T_LPAREN) {
+        p->pos++
+        e = parse_expr(p)
+        expect(p, T_RPAREN)
+        return e
+    }
+    parse_error(p, "expression expected")
+    return 0
+}
+
+int parse_unary(Parser* p) {
+    if (at(p, T_MINUS)) {
+        p->pos++
+        n = new_node(p, N_NEG)
+        p->nodes[n].a = parse_unary(p)
+        return n
+    }
+    if (at(p, T_NOT)) {
+        p->pos++
+        n = new_node(p, N_NOT)
+        p->nodes[n].a = parse_unary(p)
+        return n
+    }
+    return parse_primary(p)
+}
+
+// precedence climbing: higher number binds tighter
+int prec(int k) {
+    switch (k) {
+    case T_OR:      return 1
+    case T_AND:     return 2
+    case T_EQ:
+    case T_NE:      return 3
+    case T_LT:
+    case T_LE:
+    case T_GT:
+    case T_GE:      return 4
+    case T_PLUS:
+    case T_MINUS:   return 5
+    case T_STAR:
+    case T_SLASH:
+    case T_PERCENT: return 6
+    default:        return 0
+    }
+}
+
+int parse_binary(Parser* p, int min_prec) {
+    left = parse_unary(p)
+    while (!p->failed) {
+        op = peek(p)->kind
+        pr = prec(op)
+        if (pr == 0 || pr < min_prec) break
+        p->pos++
+        right = parse_binary(p, pr + 1)
+        kind = N_BIN
+        if (op == T_AND) kind = N_AND
+        if (op == T_OR) kind = N_OR
+        n = new_node(p, kind)
+        p->nodes[n].op = op
+        p->nodes[n].a = left
+        p->nodes[n].b = right
+        left = n
+    }
+    return left
+}
+
+int parse_expr(Parser* p) { return parse_binary(p, 1) }
+
+int parse_stmt(Parser* p)
+
+int parse_block(Parser* p) {
+    expect(p, T_LBRACE)
+    n = new_node(p, N_BLOCK)
+    int last = -1
+    while (!at(p, T_RBRACE) && !at(p, T_EOF) && !p->failed) {
+        s = parse_stmt(p)
+        if (last < 0) p->nodes[n].a = s
+        else p->nodes[last].next = s
+        last = s
+    }
+    expect(p, T_RBRACE)
+    return n
+}
+
+int parse_fn(Parser* p) {
+    p->pos++
+    t = peek(p)
+    if !expect(p, T_IDENT) return 0
+    if (p->in_func) {
+        parse_error(p, "nested functions are not allowed")
+        return 0
+    }
+    if (p->nfuncs >= MAX_FUNCS) {
+        parse_error(p, "too many functions")
+        return 0
+    }
+    if (func_find(p, p->lx->src + t->start, t->len) >= 0) {
+        parse_error(p, "function defined twice")
+        return 0
+    }
+    f = p->nfuncs++
+    Func* fn = &p->funcs[f]
+    memcpy(fn->name, p->lx->src + t->start, t->len < MAX_NAME ? t->len : MAX_NAME - 1)
+    fn->name[t->len < MAX_NAME ? t->len : MAX_NAME - 1] = 0
+    fn->nparams = 0
+    p->locals.count = 0
+    p->in_func = 1
+    expect(p, T_LPAREN)
+    if !at(p, T_RPAREN) {
+        for (;;) {
+            pt = peek(p)
+            if !expect(p, T_IDENT) return 0
+            if (fn->nparams >= MAX_PARAMS) {
+                parse_error(p, "too many parameters")
+                return 0
+            }
+            scope_add(p, &p->locals, pt)
+            fn->nparams++
+            if !at(p, T_COMMA) break
+            p->pos++
+        }
+    }
+    expect(p, T_RPAREN)
+    fn->body = parse_block(p)
+    fn->nlocals = p->locals.count
+    p->in_func = 0
+    return -1   // functions are not statements of the program
+}
+
+int parse_stmt(Parser* p) {
+    t = peek(p)
+    switch (t->kind) {
+    case T_LET: {
+        p->pos++
+        name = peek(p)
+        if !expect(p, T_IDENT) return 0
+        Scope* s = p->in_func ? &p->locals : &p->globals
+        if (scope_find(s, p->lx->src + name->start, name->len) >= 0) {
+            parse_error(p, "variable declared twice")
+            return 0
+        }
+        expect(p, T_ASSIGN)
+        value = parse_expr(p)
+        expect(p, T_SEMI)
+        local = scope_add(p, s, name)
+        n = new_node(p, N_LET)
+        p->nodes[n].slot = p->in_func ? local : MAX_VARS + local
+        p->nodes[n].a = value
+        return n
+    }
+    case T_PRINT: {
+        p->pos++
+        n = new_node(p, N_PRINT)
+        p->nodes[n].a = parse_expr(p)
+        expect(p, T_SEMI)
+        return n
+    }
+    case T_IF: {
+        p->pos++
+        n = new_node(p, N_IF)
+        expect(p, T_LPAREN)
+        p->nodes[n].a = parse_expr(p)
+        expect(p, T_RPAREN)
+        p->nodes[n].b = parse_block(p)
+        if (at(p, T_ELSE)) {
+            p->pos++
+            if (at(p, T_IF)) p->nodes[n].c = parse_stmt(p)
+            else p->nodes[n].c = parse_block(p)
+        }
+        return n
+    }
+    case T_WHILE: {
+        p->pos++
+        n = new_node(p, N_WHILE)
+        expect(p, T_LPAREN)
+        p->nodes[n].a = parse_expr(p)
+        expect(p, T_RPAREN)
+        p->nodes[n].b = parse_block(p)
+        return n
+    }
+    case T_RETURN: {
+        if !p->in_func {
+            parse_error(p, "return outside a function")
+            return 0
+        }
+        p->pos++
+        n = new_node(p, N_RETURN)
+        p->nodes[n].a = parse_expr(p)
+        expect(p, T_SEMI)
+        return n
+    }
+    case T_LBRACE:
+        return parse_block(p)
+    case T_IDENT:
+        if (p->lx->toks[p->pos + 1].kind == T_ASSIGN) {
+            slot = resolve(p, t)
+            if (slot < 0) {
+                parse_error(p, "assignment to unknown variable")
+                return 0
+            }
+            p->pos += 2
+            n = new_node(p, N_ASSIGN)
+            p->nodes[n].slot = slot
+            p->nodes[n].a = parse_expr(p)
+            expect(p, T_SEMI)
+            return n
+        }
+        break
+    default:
+        break
+    }
+    n = new_node(p, N_EXPR)
+    p->nodes[n].a = parse_expr(p)
+    expect(p, T_SEMI)
+    return n
+}
+
+// the program is one block of statements; functions are collected separately
+int parse_program(Parser* p, Lexer* lx) {
+    p->lx = lx
+    p->pos = 0
+    p->count = 0
+    p->nfuncs = 0
+    p->globals.count = 0
+    p->locals.count = 0
+    p->in_func = 0
+    p->failed = 0
+    root = new_node(p, N_BLOCK)
+    int last = -1
+    while (!at(p, T_EOF) && !p->failed) {
+        if (at(p, T_FN)) {
+            parse_fn(p)
+            continue
+        }
+        s = parse_stmt(p)
+        if (last < 0) p->nodes[root].a = s
+        else p->nodes[last].next = s
+        last = s
+    }
+    return p->failed ? -1 : root
+}
+
+// ---------------------------------------------------------------- constant folding
+
+long long apply_bin(int op, long long x, long long y, int* ok) {
+    *ok = 1
+    switch (op) {
+    case T_PLUS:  return x + y
+    case T_MINUS: return x - y
+    case T_STAR:  return x * y
+    case T_SLASH:
+        if (y == 0) { *ok = 0; return 0 }
+        return x / y
+    case T_PERCENT:
+        if (y == 0) { *ok = 0; return 0 }
+        return x % y
+    case T_EQ: return x == y
+    case T_NE: return x != y
+    case T_LT: return x < y
+    case T_LE: return x <= y
+    case T_GT: return x > y
+    case T_GE: return x >= y
+    default:
+        *ok = 0
+        return 0
+    }
+}
+
+// folds constant subtrees in place; returns how many nodes were folded
+int fold(Parser* p, int i) {
+    if (i < 0) return 0
+    Node &n = p->nodes[i]
+    int done = fold(p, n.a) + fold(p, n.b) + fold(p, n.c) + fold(p, n.next)
+    if (n.kind == N_NEG && p->nodes[n.a].kind == N_NUM) {
+        n.value = -p->nodes[n.a].value
+        n.kind = N_NUM
+        return done + 1
+    }
+    if (n.kind == N_NOT && p->nodes[n.a].kind == N_NUM) {
+        n.value = !p->nodes[n.a].value
+        n.kind = N_NUM
+        return done + 1
+    }
+    if (n.kind == N_BIN && p->nodes[n.a].kind == N_NUM && p->nodes[n.b].kind == N_NUM) {
+        int ok = 0
+        v = apply_bin(n.op, p->nodes[n.a].value, p->nodes[n.b].value, &ok)
+        if (ok) {
+            n.value = v
+            n.kind = N_NUM
+            return done + 1
+        }
+    }
+    return done
+}
+
+// ---------------------------------------------------------------- bytecode
+
+enum Op {
+    OP_PUSH,     // arg: constant
+    OP_LOAD,     // arg: local slot
+    OP_STORE,
+    OP_GLOAD,    // arg: global slot
+    OP_GSTORE,
+    OP_ADD,
+    OP_SUB,
+    OP_MUL,
+    OP_DIV,
+    OP_MOD,
+    OP_EQ,
+    OP_NE,
+    OP_LT,
+    OP_LE,
+    OP_GT,
+    OP_GE,
+    OP_NEG,
+    OP_NOT,
+    OP_JMP,      // arg: target
+    OP_JZ,       // pop; jump if zero
+    OP_JZK,      // jump if top is zero, keep it (for &&)
+    OP_JNZK,     // jump if top is non-zero, keep it (for ||)
+    OP_POP,
+    OP_BOOL,     // top = top != 0
+    OP_PRINT,
+    OP_CALL,     // arg: function id
+    OP_RET,
+    OP_HALT
+}
+
+struct Instr {
+    int op
+    long long arg
+}
+
+struct Code {
+    Instr ins[MAX_CODE]
+    int count
+    int failed
+}
+
+const char* op_name(int op) {
+    switch (op) {
+    case OP_PUSH:   return "push"
+    case OP_LOAD:   return "load"
+    case OP_STORE:  return "store"
+    case OP_GLOAD:  return "gload"
+    case OP_GSTORE: return "gstore"
+    case OP_ADD:    return "add"
+    case OP_SUB:    return "sub"
+    case OP_MUL:    return "mul"
+    case OP_DIV:    return "div"
+    case OP_MOD:    return "mod"
+    case OP_EQ:     return "eq"
+    case OP_NE:     return "ne"
+    case OP_LT:     return "lt"
+    case OP_LE:     return "le"
+    case OP_GT:     return "gt"
+    case OP_GE:     return "ge"
+    case OP_NEG:    return "neg"
+    case OP_NOT:    return "not"
+    case OP_JMP:    return "jmp"
+    case OP_JZ:     return "jz"
+    case OP_JZK:    return "jzk"
+    case OP_JNZK:   return "jnzk"
+    case OP_POP:    return "pop"
+    case OP_BOOL:   return "bool"
+    case OP_PRINT:  return "print"
+    case OP_CALL:   return "call"
+    case OP_RET:    return "ret"
+    default:        return "halt"
+    }
+}
+
+int emit(Code* c, int op, long long arg) {
+    if (c->count >= MAX_CODE) {
+        c->failed = 1
+        return 0
+    }
+    i = c->count++
+    c->ins[i].op = op
+    c->ins[i].arg = arg
+    return i
+}
+
+void patch(Code* c, int at, int target) { c->ins[at].arg = target }
+
+int bin_op(int tok) {
+    switch (tok) {
+    case T_PLUS:    return OP_ADD
+    case T_MINUS:   return OP_SUB
+    case T_STAR:    return OP_MUL
+    case T_SLASH:   return OP_DIV
+    case T_PERCENT: return OP_MOD
+    case T_EQ:      return OP_EQ
+    case T_NE:      return OP_NE
+    case T_LT:      return OP_LT
+    case T_LE:      return OP_LE
+    case T_GT:      return OP_GT
+    default:        return OP_GE
+    }
+}
+
+void gen_load(Code* c, int slot) {
+    if (slot >= MAX_VARS) emit(c, OP_GLOAD, slot - MAX_VARS)
+    else emit(c, OP_LOAD, slot)
+}
+
+void gen_store(Code* c, int slot) {
+    if (slot >= MAX_VARS) emit(c, OP_GSTORE, slot - MAX_VARS)
+    else emit(c, OP_STORE, slot)
+}
+
+void gen(Parser* p, Code* c, int i) {
+    if (i < 0) return
+    Node &n = p->nodes[i]
+    switch (n.kind) {
+    case N_NUM:
+        emit(c, OP_PUSH, n.value)
+        break
+    case N_VAR:
+        gen_load(c, n.slot)
+        break
+    case N_NEG:
+        gen(p, c, n.a)
+        emit(c, OP_NEG, 0)
+        break
+    case N_NOT:
+        gen(p, c, n.a)
+        emit(c, OP_NOT, 0)
+        break
+    case N_BIN:
+        gen(p, c, n.a)
+        gen(p, c, n.b)
+        emit(c, bin_op(n.op), 0)
+        break
+    case N_AND: {
+        gen(p, c, n.a)
+        j = emit(c, OP_JZK, 0)
+        emit(c, OP_POP, 0)
+        gen(p, c, n.b)
+        patch(c, j, c->count)
+        emit(c, OP_BOOL, 0)
+        break
+    }
+    case N_OR: {
+        gen(p, c, n.a)
+        j = emit(c, OP_JNZK, 0)
+        emit(c, OP_POP, 0)
+        gen(p, c, n.b)
+        patch(c, j, c->count)
+        emit(c, OP_BOOL, 0)
+        break
+    }
+    case N_CALL:
+        for (int a = n.a; a >= 0; a = p->nodes[a].next) gen(p, c, a)
+        emit(c, OP_CALL, n.slot)
+        break
+    case N_LET:
+    case N_ASSIGN:
+        gen(p, c, n.a)
+        gen_store(c, n.slot)
+        break
+    case N_PRINT:
+        gen(p, c, n.a)
+        emit(c, OP_PRINT, 0)
+        break
+    case N_EXPR:
+        gen(p, c, n.a)
+        emit(c, OP_POP, 0)
+        break
+    case N_RETURN:
+        gen(p, c, n.a)
+        emit(c, OP_RET, 0)
+        break
+    case N_BLOCK:
+        for (int s = n.a; s >= 0; s = p->nodes[s].next) gen(p, c, s)
+        break
+    case N_IF: {
+        gen(p, c, n.a)
+        jz = emit(c, OP_JZ, 0)
+        gen(p, c, n.b)
+        if (n.c >= 0) {
+            jend = emit(c, OP_JMP, 0)
+            patch(c, jz, c->count)
+            gen(p, c, n.c)
+            patch(c, jend, c->count)
+        } else {
+            patch(c, jz, c->count)
+        }
+        break
+    }
+    case N_WHILE: {
+        top = c->count
+        gen(p, c, n.a)
+        jz = emit(c, OP_JZ, 0)
+        gen(p, c, n.b)
+        emit(c, OP_JMP, top)
+        patch(c, jz, c->count)
+        break
+    }
+    }
+}
+
+int compile(Parser* p, Code* c, int root) {
+    c->count = 0
+    c->failed = 0
+    gen(p, c, root)
+    emit(c, OP_HALT, 0)
+    for (f : 0..p->nfuncs) {
+        p->funcs[f].entry = c->count
+        gen(p, c, p->funcs[f].body)
+        emit(c, OP_PUSH, 0)   // falling off the end returns 0
+        emit(c, OP_RET, 0)
+    }
+    return !c->failed
+}
+
+void disassemble(Code* c, Parser* p) {
+    for (i : 0..c->count) {
+        for (f : 0..p->nfuncs)
+            if (p->funcs[f].entry == i) print("{}:\n", p->funcs[f].name)
+        op = c->ins[i].op
+        switch (op) {
+        case OP_PUSH:
+        case OP_LOAD:
+        case OP_STORE:
+        case OP_GLOAD:
+        case OP_GSTORE:
+        case OP_JMP:
+        case OP_JZ:
+        case OP_JZK:
+        case OP_JNZK:
+            print("  {} {} {}\n", i, op_name(op), c->ins[i].arg)
+            break
+        case OP_CALL:
+            print("  {} call {}\n", i, p->funcs[c->ins[i].arg].name)
+            break
+        default:
+            print("  {} {}\n", i, op_name(op))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- VM
+
+struct Frame {
+    int ret
+    int base   // first local in the locals stack
+}
+
+struct VM {
+    long long stack[MAX_STACK]
+    int sp
+    long long globals[MAX_VARS]
+    long long locals[MAX_FRAMES * MAX_VARS]
+    Frame frames[MAX_FRAMES]
+    int fp
+    long long steps
+    long long out[64]   // printed values, kept for the self-checks
+    int nout
+    int quiet
+}
+
+int vm_run(VM* vm, Code* c, Parser* p) {
+    vm->sp = 0
+    vm->fp = 0
+    vm->steps = 0
+    vm->nout = 0
+    memset(vm->globals, 0, sizeof(vm->globals))
+    int pc = 0
+    int base = 0
+    for (;;) {
+        Instr in = c->ins[pc++]
+        vm->steps++
+        if (vm->sp >= MAX_STACK - 2) {
+            print("vm: stack overflow\n")
+            return 0
+        }
+        switch (in.op) {
+        case OP_PUSH:
+            vm->stack[vm->sp++] = in.arg
+            break
+        case OP_LOAD:
+            vm->stack[vm->sp++] = vm->locals[base + in.arg]
+            break
+        case OP_STORE:
+            vm->locals[base + in.arg] = vm->stack[--vm->sp]
+            break
+        case OP_GLOAD:
+            vm->stack[vm->sp++] = vm->globals[in.arg]
+            break
+        case OP_GSTORE:
+            vm->globals[in.arg] = vm->stack[--vm->sp]
+            break
+        case OP_ADD: vm->sp--; vm->stack[vm->sp - 1] += vm->stack[vm->sp]; break
+        case OP_SUB: vm->sp--; vm->stack[vm->sp - 1] -= vm->stack[vm->sp]; break
+        case OP_MUL: vm->sp--; vm->stack[vm->sp - 1] *= vm->stack[vm->sp]; break
+        case OP_DIV:
+        case OP_MOD: {
+            y = vm->stack[--vm->sp]
+            if (y == 0) {
+                print("vm: division by zero at {}\n", pc - 1)
+                return 0
+            }
+            x = vm->stack[vm->sp - 1]
+            vm->stack[vm->sp - 1] = in.op == OP_DIV ? x / y : x % y
+            break
+        }
+        case OP_EQ: vm->sp--; vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] == vm->stack[vm->sp]; break
+        case OP_NE: vm->sp--; vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] != vm->stack[vm->sp]; break
+        case OP_LT: vm->sp--; vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] < vm->stack[vm->sp]; break
+        case OP_LE: vm->sp--; vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] <= vm->stack[vm->sp]; break
+        case OP_GT: vm->sp--; vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] > vm->stack[vm->sp]; break
+        case OP_GE: vm->sp--; vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] >= vm->stack[vm->sp]; break
+        case OP_NEG: vm->stack[vm->sp - 1] = -vm->stack[vm->sp - 1]; break
+        case OP_NOT: vm->stack[vm->sp - 1] = !vm->stack[vm->sp - 1]; break
+        case OP_BOOL: vm->stack[vm->sp - 1] = vm->stack[vm->sp - 1] != 0; break
+        case OP_POP: vm->sp--; break
+        case OP_JMP: pc = (int)in.arg; break
+        case OP_JZ:
+            if (vm->stack[--vm->sp] == 0) pc = (int)in.arg
+            break
+        case OP_JZK:
+            if (vm->stack[vm->sp - 1] == 0) pc = (int)in.arg
+            break
+        case OP_JNZK:
+            if (vm->stack[vm->sp - 1] != 0) pc = (int)in.arg
+            break
+        case OP_PRINT: {
+            v = vm->stack[--vm->sp]
+            if (vm->nout < 64) vm->out[vm->nout++] = v
+            if !vm->quiet print("  > {}\n", v)
+            break
+        }
+        case OP_CALL: {
+            if (vm->fp >= MAX_FRAMES - 1) {
+                print("vm: call stack overflow\n")
+                return 0
+            }
+            Func* f = &p->funcs[in.arg]
+            vm->frames[vm->fp].ret = pc
+            vm->frames[vm->fp].base = base
+            vm->fp++
+            base = vm->fp * MAX_VARS
+            // arguments were pushed left to right: pop them into the new frame
+            for (int k = f->nparams - 1; k >= 0; k--) vm->locals[base + k] = vm->stack[--vm->sp]
+            pc = f->entry
+            break
+        }
+        case OP_RET:
+            vm->fp--
+            pc = vm->frames[vm->fp].ret
+            base = vm->frames[vm->fp].base
+            break
+        case OP_HALT:
+            return 1
+        default:
+            print("vm: bad opcode {}\n", in.op)
+            return 0
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tree-walking evaluator (reference)
+
+struct Eval {
+    Parser* p
+    long long globals[MAX_VARS]
+    long long locals[MAX_VARS]
+    int returning
+    long long ret
+    long long out[64]
+    int nout
+    int depth
+}
+
+long long eval(Eval* e, int i)
+
+long long call_fn(Eval* e, Node* np) {
+    Node &n = *np
+    Func* f = &e->p->funcs[n.slot]
+    long long args[MAX_PARAMS]
+    int k = 0
+    for (int a = n.a; a >= 0; a = e->p->nodes[a].next) args[k++] = eval(e, a)
+    long long saved[MAX_VARS]
+    memcpy(saved, e->locals, sizeof(saved))
+    memset(e->locals, 0, sizeof(e->locals))
+    for (j : 0..k) e->locals[j] = args[j]
+    e->depth++
+    eval(e, f->body)
+    e->depth--
+    long long r = e->returning ? e->ret : 0
+    e->returning = 0
+    memcpy(e->locals, saved, sizeof(saved))
+    return r
+}
+
+void store(Eval* e, int slot, long long v) {
+    if (slot >= MAX_VARS) e->globals[slot - MAX_VARS] = v
+    else e->locals[slot] = v
+}
+
+long long eval(Eval* e, int i) {
+    if (i < 0 || e->returning) return 0
+    Node &n = e->p->nodes[i]
+    switch (n.kind) {
+    case N_NUM: return n.value
+    case N_VAR: return n.slot >= MAX_VARS ? e->globals[n.slot - MAX_VARS] : e->locals[n.slot]
+    case N_NEG: return -eval(e, n.a)
+    case N_NOT: return !eval(e, n.a)
+    case N_AND: return eval(e, n.a) && eval(e, n.b)
+    case N_OR:  return eval(e, n.a) || eval(e, n.b)
+    case N_BIN: {
+        int ok = 0
+        x = eval(e, n.a)
+        y = eval(e, n.b)
+        return apply_bin(n.op, x, y, &ok)
+    }
+    case N_CALL: return call_fn(e, &n)
+    case N_LET:
+    case N_ASSIGN:
+        store(e, n.slot, eval(e, n.a))
+        return 0
+    case N_PRINT: {
+        v = eval(e, n.a)
+        if (e->nout < 64) e->out[e->nout++] = v
+        return 0
+    }
+    case N_EXPR:
+        eval(e, n.a)
+        return 0
+    case N_RETURN:
+        e->ret = eval(e, n.a)
+        e->returning = 1
+        return 0
+    case N_BLOCK:
+        for (int s = n.a; s >= 0 && !e->returning; s = e->p->nodes[s].next) eval(e, s)
+        return 0
+    case N_IF:
+        if (eval(e, n.a)) eval(e, n.b)
+        else if (n.c >= 0) eval(e, n.c)
+        return 0
+    case N_WHILE:
+        while (!e->returning && eval(e, n.a)) eval(e, n.b)
+        return 0
+    }
+    return 0
+}
+
+// ---------------------------------------------------------------- driver
+
+// the big structs are globals so they need neither the heap nor a huge stack
+Lexer  g_lx
+Parser g_p
+Code   g_code
+VM     g_vm
+Eval   g_ev
+
+struct Case {
+    const char* name
+    const char* src
+    long long expect[8]
+    int nexpect
+}
+
+int same(long long[] a, int na, long long[] b, int nb) {
+    if (na != nb) return 0
+    for (i : 0..na) if (a[i] != b[i]) return 0
+    return 1
+}
+
+int run_case(Case* kp, int show_code) {
+    Case &k = *kp
+    print("== {}\n", k.name)
+    if !lex(&g_lx, k.src) return 0
+    root = parse_program(&g_p, &g_lx)
+    if (root < 0) return 0
+    folded = fold(&g_p, root)
+    for (f : 0..g_p.nfuncs) folded += fold(&g_p, g_p.funcs[f].body)
+    if !compile(&g_p, &g_code, root) {
+        print("compile error: code too large\n")
+        return 0
+    }
+    print("  {} tokens, {} nodes, {} folded, {} instrs\n", g_lx.count, g_p.count, folded, g_code.count)
+    if (show_code) disassemble(&g_code, &g_p)
+    g_vm.quiet = 0
+    if !vm_run(&g_vm, &g_code, &g_p) return 0
+
+    memset(&g_ev, 0, sizeof(g_ev))
+    g_ev.p = &g_p
+    eval(&g_ev, root)
+
+    long long[] got = {g_vm.out, (size_t)g_vm.nout}
+    long long[] ref = {g_ev.out, (size_t)g_ev.nout}
+    long long[] want = {k.expect, (size_t)k.nexpect}
+    if !same(got, g_vm.nout, ref, g_ev.nout) {
+        print("  FAIL: vm and evaluator disagree\n")
+        return 0
+    }
+    if !same(got, g_vm.nout, want, k.nexpect) {
+        print("  FAIL: unexpected output\n")
+        return 0
+    }
+    print("  ok ({} vm steps)\n", g_vm.steps)
+    return 1
+}
+
+int expect_error(const char* name, const char* src) {
+    print("== {} (must fail)\n", name)
+    if !lex(&g_lx, src) return 1
+    if (parse_program(&g_p, &g_lx) < 0) return 1
+    print("  FAIL: accepted\n")
+    return 0
+}
+
+Case cases[] = {
+    { "arithmetic", "print 1 + 2 * 3; print (1 + 2) * 3; print 17 % 5 - -4;", {7, 9, 6}, 3 },
+    { "variables", "let a = 10; let b = a * a; a = b - a; print a; print b;", {90, 100}, 2 },
+    { "logic", "print 1 < 2 && 3 > 4; print 0 || 5; print !0; print 2 == 2 && 3 != 4;", {0, 1, 1, 1}, 4 },
+    { "if-else",
+      "let x = 7;\n"
+      "if (x % 2 == 0) { print 0; } else if (x > 5) { print 1; } else { print 2; }\n",
+      {1}, 1 },
+    { "while sum",
+      "let i = 0; let s = 0;\n"
+      "while (i < 100) { i = i + 1; s = s + i; }\n"
+      "print s;\n",
+      {5050}, 1 },
+    { "factorial",
+      "fn fact(n) { if (n <= 1) { return 1; } return n * fact(n - 1); }\n"
+      "print fact(10); print fact(20);\n",
+      {3628800, 2432902008176640000LL}, 2 },
+    { "fibonacci",
+      "fn fib(n) { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }\n"
+      "print fib(20);\n",
+      {6765}, 1 },
+    { "gcd + locals",
+      "fn gcd(a, b) { while (b != 0) { let t = b; b = a % b; a = t; } return a; }\n"
+      "print gcd(1071, 462); print gcd(17, 5);\n",
+      {21, 1}, 2 },
+    { "primes below 50",
+      "fn is_prime(n) {\n"
+      "  if (n < 2) { return 0; }\n"
+      "  let d = 2;\n"
+      "  while (d * d <= n) { if (n % d == 0) { return 0; } d = d + 1; }\n"
+      "  return 1;\n"
+      "}\n"
+      "let n = 0; let count = 0;\n"
+      "while (n < 50) { if (is_prime(n)) { count = count + 1; } n = n + 1; }\n"
+      "print count;\n",
+      {15}, 1 },
+    { "globals from functions",
+      "let calls = 0;\n"
+      "fn tick(x) { calls = calls + 1; return x * 2; }\n"
+      "print tick(tick(tick(1))); print calls;\n",
+      {8, 3}, 2 },
+    { "collatz",
+      "fn steps(n) { let s = 0; while (n != 1) { if (n % 2) { n = 3 * n + 1; } else { n = n / 2; } s = s + 1; } return s; }\n"
+      "print steps(27);\n",
+      {111}, 1 },
+    { "folding", "print (2 + 3) * (10 - 4) / 3; print -(-(5));", {10, 5}, 2 },
+}
+
+main {
+    int passed = 0
+    int total = 0
+    for (k : cases) {
+        total++
+        passed += run_case(&k, total == 1)
+    }
+
+    errors_ok = 0
+    errors_ok += expect_error("unknown variable", "print y;")
+    errors_ok += expect_error("missing semicolon", "let a = 1 print a;")
+    errors_ok += expect_error("bad arity", "fn f(a, b) { return a; } print f(1);")
+    errors_ok += expect_error("return at top", "return 1;")
+    errors_ok += expect_error("redeclared", "let a = 1; let a = 2;")
+    errors_ok += expect_error("lex error", "let a = 1 & 2;")
+
+    // quick benchmark: the same program on the VM and on the tree walker
+    src = "fn fib(n) { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }\nprint fib(25);\n"
+    lex(&g_lx, src)
+    root = parse_program(&g_p, &g_lx)
+    compile(&g_p, &g_code, root)
+    g_vm.quiet = 1
+    vm_run(&g_vm, &g_code, &g_p)
+    memset(&g_ev, 0, sizeof(g_ev))
+    g_ev.p = &g_p
+    eval(&g_ev, root)
+    print("fib(25): vm={} eval={} in {} vm steps\n", g_vm.out[0], g_ev.out[0], g_vm.steps)
+
+    print("\n{}/{} programs ok, {}/6 errors caught\n", passed, total, errors_ok)
+    return passed == total && errors_ok == 6 ? 0 : 1
+}
+
+// Cost: nothing is allocated. Tokens, nodes, bytecode and stacks are global fixed arrays.
+// The VM is a switch inside a loop, which the C compiler turns into a jump table.
+// Constants are folded while parsing, so `(2 + 3) * 6` ends up as a single push.

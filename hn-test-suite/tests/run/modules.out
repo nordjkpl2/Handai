@@ -1,0 +1,5 @@
+rect 7x7
+area 49
+clamped 100 made 2
+sum 10 mode 2 kind 4 sides 4
+hops 5

@@ -1,0 +1,14 @@
+// expect-error: which no longer exists here
+using <std>
+
+int main() {
+    int base[1] = {0}
+    int[] s = base
+    {
+        int a[2] = {1, 2}
+        int[] t = a
+        int[] &r = s
+        r = t
+    }
+    print("{}", s[0])
+}

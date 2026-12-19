@@ -1,0 +1,29 @@
+using <std>
+include <string.h>
+
+enum Payment {                       // each variant takes only the space it needs
+    Cash
+    Card(unsigned short last4)
+    Wire(string iban, string memo)
+}
+
+struct Item  { string sku; unsigned short qty; }
+struct Order { unsigned int id; string customer; vec<Item> items; Payment pay; }
+
+main {
+    Order o = { .id = 1, .customer = "ana", .pay = Card(4242) }
+    o.items.push({ "A-1", 2 })
+    o.items.push({ "B-7", 1 })
+
+    switch (o.pay) {                 // every variant must be handled, or add a default
+        case Cash: print(cash\n) break
+        case Card(last4): print(card ****{last4}\n) break
+        case Wire(iban, memo): print(wire {iban}\n) break
+    }
+}
+
+// Cost: an Order is one contiguous block. Strings and items sit inline, so building it
+// never touches the heap. Cash costs only its tag; Wire pays for its strings only when
+// the payment really is a wire.
+// Dropping o is a single store, with no destructor run per field. Because there are no
+// pointers inside, to_bytes()/from_bytes() can save and load an Order without a serializer.

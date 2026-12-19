@@ -1,0 +1,6 @@
+// expect-error: not stored anywhere
+using <std>
+
+struct Buf { int n; int data[4] }
+owned<Buf> make() { return owned(Buf{1}) }
+int main() { make() }

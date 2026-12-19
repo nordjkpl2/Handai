@@ -1,0 +1,10 @@
+// expect-error: cannot move
+using <std>
+
+struct Buf { int n; int data[4] }
+int eat(take owned<Buf> a) { return 1 }
+int main() {
+    b = owned(Buf{1})
+    x = b.n > 0 && eat(b)
+    print("{}\n", x)
+}

@@ -1,0 +1,113 @@
+{
+  "name": "Handainan",
+  "scopeName": "source.hn",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#imports" },
+    { "include": "#bareprint" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#words" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.hn", "match": "//.*$" },
+        { "name": "comment.block.hn", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "imports": {
+      "patterns": [
+        {
+          "begin": "^\\s*(using)\\b(?=\\s*[<\"])",
+          "beginCaptures": { "1": { "name": "keyword.control.import.hn" } },
+          "end": "$",
+          "patterns": [
+            { "name": "string.quoted.other.lt-gt.hn", "match": "<[^<>]*>" },
+            { "name": "string.quoted.double.hn", "match": "\"[^\"]*\"" },
+            { "include": "#comments" }
+          ]
+        },
+        {
+          "begin": "^\\s*(#\\s*include|include(?=\\s*[<\"]))\\b",
+          "beginCaptures": { "1": { "name": "keyword.control.directive.include.hn" } },
+          "end": "$",
+          "patterns": [
+            { "name": "string.quoted.other.lt-gt.hn", "match": "<[^<>]*>" },
+            { "name": "string.quoted.double.hn", "match": "\"[^\"]*\"" },
+            { "include": "#comments" }
+          ]
+        },
+        { "name": "keyword.control.directive.hn", "match": "^\\s*#\\s*[a-z]+" }
+      ]
+    },
+    "bareprint": {
+      "begin": "(?:^|(?<=[{};):])|(?<=\\belse)|(?<=\\bdo)|(?<=\\bdefer))\\s*(print)\\s*(\\()(?!\\s*[\"\\)]|\\s*$)",
+      "beginCaptures": { "1": { "name": "entity.name.function.hn" } },
+      "end": "\\)|$",
+      "patterns": [{ "include": "#baretext" }]
+    },
+    "baretext": {
+      "patterns": [
+        { "name": "constant.character.escape.hn", "match": "\\\\.|\\{\\{|\\}\\}" },
+        {
+          "begin": "\\{",
+          "beginCaptures": { "0": { "name": "constant.other.placeholder.hn" } },
+          "end": "\\}|$",
+          "endCaptures": { "0": { "name": "constant.other.placeholder.hn" } },
+          "patterns": [{ "include": "#numbers" }, { "include": "#words" }, { "include": "#operators" }]
+        },
+        { "begin": "\\(", "end": "\\)|$", "name": "string.unquoted.hn", "patterns": [{ "include": "#baretext" }] },
+        { "name": "string.unquoted.hn", "match": "[^\\\\(){}]+" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.hn",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [
+            { "name": "constant.character.escape.hn", "match": "\\\\." },
+            { "name": "constant.other.placeholder.hn", "match": "\\{\\}|%[-+#0-9.*]*(hh|ll|[hlzjtL])?[diouxXeEfFgGaAcsp%]" }
+          ]
+        },
+        { "name": "string.quoted.single.hn", "match": "'(\\\\.|[^'\\\\])+'" }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.hn",
+      "match": "\\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+(\\.[0-9]*)?([eE][+-]?[0-9]+)?)[uUlLfF]*\\b"
+    },
+    "words": {
+      "patterns": [
+        { "name": "keyword.control.hn", "match": "\\b(if|else|for|while|do|switch|case|default|break|continue|return|goto|parfor|spawn|unreachable)\\b|\\bscope(?=\\s*\\{)|\\b(defer|_Defer)\\b(?=\\s*[A-Za-z_{*(])" },
+        { "name": "keyword.operator.sizeof.hn", "match": "\\b(sizeof|alignof|_Alignof|typeof|typeof_unqual|offsetof|static_assert|_Static_assert)\\b" },
+        { "name": "storage.type.function.hn", "match": "\\bfn\\b(?=\\s+[A-Za-z_])" },
+        {
+          "match": "\\b(struct|union|enum)\\b(\\s+[A-Za-z_]\\w*)?",
+          "captures": { "1": { "name": "storage.type.hn" }, "2": { "name": "entity.name.type.hn" } }
+        },
+        { "name": "storage.modifier.hn", "match": "\\b(typedef|const|static|extern|export|volatile|inline|register|auto|constexpr|restrict|thread_local|_Thread_local|alignas|_Alignas|_Atomic|_Noreturn)\\b" },
+        { "name": "storage.modifier.hn", "match": "\\b(mut|take)(?=\\s+[A-Za-z_])|\\b(soa|vector|checkfree)(?=\\s+(struct|for|[A-Za-z_]))|\\balign(?=\\s*\\()" },
+        { "name": "storage.type.hn", "match": "\\b(void|char|short|int|long|float|double|signed|unsigned|_Bool|bool|string|FILE|[a-z][a-z0-9]*_t)\\b|\\b(vec|pool|id|owned|chan)(?=\\s*<)|\\barena\\b" },
+        { "name": "constant.language.hn", "match": "\\b(true|false|null|nullptr|NULL)\\b" },
+        { "name": "variable.language.this.hn", "match": "\\bthis\\b" },
+        { "name": "constant.other.hn", "match": "\\b[A-Z][A-Z0-9_]+\\b" },
+        { "name": "support.function.hn", "match": "\\b(print|write|sort|sort_by)\\b(?=\\s*\\()" },
+        { "name": "entity.name.function.hn", "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()" },
+        { "name": "entity.name.type.hn", "match": "\\b[A-Z]\\w*\\b" },
+        {
+          "match": "(\\.|->)\\s*([A-Za-z_]\\w*)\\b(?!\\s*\\()",
+          "captures": { "1": { "name": "punctuation.accessor.hn" }, "2": { "name": "variable.other.member.hn" } }
+        },
+        { "name": "variable.other.hn", "match": "\\b[A-Za-z_]\\w*\\b" }
+      ]
+    },
+    "operators": {
+      "name": "keyword.operator.hn",
+      "match": "=>|->|\\+\\+|--|<<=|>>=|<<|>>|&&|\\|\\||[-+*/%&|^!<>=]=?|~|\\?|:"
+    }
+  }
+}

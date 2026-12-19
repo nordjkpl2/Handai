@@ -1,0 +1,19 @@
+// expect-warning: 'push' (line 14) may have freed or moved the memory
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct Vec { int* data; int len; }
+void push(Vec* v, int x) {
+    v->data = realloc(v->data, (v->len + 1) * sizeof(int))
+    v->data[v->len++] = x
+}
+int bug() {
+    Vec v = {0}
+    push(&v, 1)
+    int* first = &v.data[0]
+    push(&v, 2)
+    printf("%d\n", *first)
+    free(v.data)
+    return 0
+}
+int main() { return 0 }
