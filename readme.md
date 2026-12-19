@@ -9,7 +9,7 @@
 
 # Como Funciona
 
-Abstração de c/c++ removendo coisas desnecessárias do padrão iso/de linguagem como ;, print só com "", falta de include, enum só com virgula mesmo sendo quebra de linha, código fora de função, %d %i aleatorios (hn usa {} (variavel surge dentro) ) poluição visual incrementando recursos de linguagem high-level
+Abstração de c/c++ removendo coisas desnecessárias do padrão iso/de linguagem como ;, print só com "", falta de include, enum só com virgula mesmo sendo quebra de linha, código fora de função, %d %i aleatorios (hn usa {} (variavel surge dentro) ), conseguir declarar váriavel sem precisar declarar tipo toda hora como vida = 0, conseguir criar função sem precisar declarar o tipo toda hora, poluição visual incrementando recursos de linguagem high-level
 
 você consegue escrever
 
@@ -28,6 +28,8 @@ que compila
 # Peso
 
 só o Runtime que vc usa
+
+vo deixar coisas prontas igual o c++, como threads simd, foco na velocidade de execução
 
 # Maluquices
 
