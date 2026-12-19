@@ -29,8 +29,6 @@ que compila
 
 só o Runtime que vc usa
 
-vo deixar coisas prontas igual o c++, como threads simd, foco na velocidade de execução
-
 # Maluquices
 
 Sim eu adicionei borrow checker (analisador de problemas de memoria) e coisas que eu gosto que fazem sentido com o objetivo kkkkkkkkk
@@ -38,3 +36,5 @@ Sim eu adicionei borrow checker (analisador de problemas de memoria) e coisas qu
 não boto fé que vai ter alguém que vai consumir / ver esse código então ta tudo em portugues mesmo
 
 caso achar um bug/ou ter código pra juntar envia em issues, você tem autorização total pra usar ou melhorar o código usando ia
+
+algumas coisas prontas igual o c++, como threads simd, foco na velocidade de execução
