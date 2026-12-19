@@ -183,7 +183,7 @@ Type Sema::callWith(Expr& e, const FuncSig& sig, const std::string& what, const 
 void Sema::looseArgs(Expr& e) {  // arguments of a function we have no signature for
     const std::string name = e.kids[0]->k == EK::Ident ? e.kids[0]->text : "";
     for (size_t i = 1; i < e.kids.size(); i++) {
-        if (name == "offsetof" && i == 2) continue;  // a member name, not a value
+        if ((name == "offsetof" || name == "__builtin_offsetof") && i == 2) continue;  // a member name, not a value
         Type t = expr(*e.kids[i]);
         if (t.k == TK::Owned && (name == "free" || name == "realloc"))
             err(e.kids[i]->loc, "an owned<T> is freed automatically: do not call " + name + " on it");
@@ -262,7 +262,7 @@ Type Sema::call(Expr& e) {
     macroCallee_ = outer;
     inMacroCall_ -= macro;
     if (name == "va_arg" && e.kids.size() == 3 && e.kids[2]->k == EK::TypeArg) return e.kids[2]->ctype;
-    if (name == "offsetof" || name == "alignof") return {TK::ULLong, "size_t"};
+    if (name == "offsetof" || name == "__builtin_offsetof" || name == "alignof") return {TK::ULLong, "size_t"};
     // header C function: take the return type, cc checks args
     if (!macro && &e != discarded_) {
         if (const CDecls* h = headers()) {

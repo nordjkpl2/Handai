@@ -164,7 +164,8 @@ void Emitter::statement(const Stmt& s) {
         case SK::Decl:
             pad();
             if (jumps_ && splittable(s)) {
-                o_ << declarator(s.type, s.name) << s.attrs << "; " << s.name << " = " << converted(s.type, *s.e) << ";\n";
+                const std::string n = s.name == "this" ? "hn_this" : s.name;
+                o_ << declarator(s.type, n) << s.attrs << "; " << n << " = " << converted(s.type, *s.e) << ";\n";
                 break;
             }
             o_ << decl(s) << ";\n";

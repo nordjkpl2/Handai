@@ -23,7 +23,7 @@ inline const std::set<std::string> kQualWords = {"const",     "volatile",   "res
                                           "_Thread_local", "__thread",  "__restrict__", "__volatile__", "__const",
                                           "__forceinline", "__cdecl",    "__stdcall"};
 // `word(...)` specifiers, also kept as written.
-inline const std::set<std::string> kAttrWords = {"_Alignas", "alignas", "__attribute__", "__declspec"};
+inline const std::set<std::string> kAttrWords = {"_Alignas", "alignas", "__attribute__", "__attribute", "__declspec"};
 inline const std::set<std::string> kKeywords = {"return", "if",   "else",   "while",  "for",    "break",
                                          "continue", "sizeof", "do", "switch", "goto",   "static",
                                          "typedef", "case", "default", "extern", "_Static_assert",
@@ -150,6 +150,7 @@ private:
 
     // ---- types ----
     bool inOwned_ = false;
+    bool inParams_ = false;  // reading a parameter's type: `f(int8_t, ...)` names no parameter
     std::map<std::string, Type> ownedTypes_;  // "owned<...>" word -> its type
     std::vector<StmtP> pending_;  // struct/enum definitions met inside a type; the caller places them before the declaration
     std::string lastDefTag_;  // tag of the last struct/enum body parsed (tells `struct P { }` from `struct P;`)

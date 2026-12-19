@@ -247,6 +247,13 @@ StmtP Parser::parseStmtC0() {
             return mkS(SK::Default, loc);
         }
         if (w == "typedef") return parseTypedef();
+        if (w == "const" && at(1).text == "static" && !at(1).nl) {  // `const static int x`: `static const int x`
+            p_ += 2;
+            std::vector<std::string> ws = typeWords();
+            ws.insert(ws.begin(), "const");
+            // shortcut: a struct body in these words stays pending for the next declaration; fine for scalars/arrays
+            return parseDecl(false, &ws, true);
+        }
         if (w == "static") {
             p_++;
             return parseDecl(false, nullptr, true);

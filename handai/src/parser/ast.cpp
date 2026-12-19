@@ -34,9 +34,11 @@ std::map<std::string, TypeEntry> baseTypes() {
             {"__SIZE_TYPE__", TK::ULLong}, {"__PTRDIFF_TYPE__", TK::LLong}, {"__INTPTR_TYPE__", TK::LLong},
             {"__UINTPTR_TYPE__", TK::ULLong}, {"__INTMAX_TYPE__", TK::LLong}, {"__UINTMAX_TYPE__", TK::ULLong},
             {"__WCHAR_TYPE__", TK::Int}, {"__WINT_TYPE__", TK::UInt}, {"__CHAR16_TYPE__", TK::UShort},
-            {"__CHAR32_TYPE__", TK::UInt},
+            {"__CHAR32_TYPE__", TK::UInt}, {"__INT8_TYPE__", TK::SChar}, {"__UINT8_TYPE__", TK::UChar},
+            {"__INT16_TYPE__", TK::Short}, {"__UINT16_TYPE__", TK::UShort}, {"__INT32_TYPE__", TK::Int},
+            {"__UINT32_TYPE__", TK::UInt}, {"__INT64_TYPE__", TK::LLong}, {"__UINT64_TYPE__", TK::ULLong},
         };
-        for (auto& b : base) r[b.first] = {b.second, b.first, true, nullptr};
+        for (auto& b : base) r[b.first] = {b.second, b.first, b.first[0] != '_', nullptr};  // `__SIZE_TYPE__` is reserved: always a type, also unnamed `f(__SIZE_TYPE__)`
         r["bool"].spelling = "_Bool";  // the same type, and it needs no <stdbool.h>
         // short names, written as C types the generated C always has (no <stdint.h>); a C program may still use them as names
         const std::tuple<const char*, TK, const char*> shorts[] = {

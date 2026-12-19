@@ -24,6 +24,7 @@ bool Parser::typeStartAt(size_t k) const {
     const Token& n = at(k + 1);
     if (n.text == "&" && at(k + 2).k == T::Ident && at(k + 3).text == "=") return true;  // `Point &p = ...`
     return (n.k == T::Ident && !kKeywords.count(n.text)) || (n.k == T::Punct && (n.text == "*" || n.text == ")")) ||
+           (inParams_ && n.text == ",") ||
            (n.k == T::Punct && n.text == "[" && at(k + 2).k == T::Punct && at(k + 2).text == "]");
 }
 
@@ -70,12 +71,20 @@ void Parser::headerType(const std::string& name) {
     declareArithType(name);
 }
 
+// `unsigned`, `long long`: alone they are no declaration, so a type word on the next line continues them
+static bool onlySizeWords(const std::vector<std::string>& ws) {
+    for (const std::string& w : ws)
+        if (w != "unsigned" && w != "signed" && w != "long" && w != "short") return false;
+    return !ws.empty();
+}
+
 std::vector<std::string> Parser::typeWords() {
     std::vector<std::string> words;
     bool base = false;
     while (cur().k == T::Ident) {
         const std::string w = cur().text;
-        if (base && cur().nl) break;  // a type does not continue on the next line
+        // a type does not continue on the next line, except `int\n__attribute__((x))\nf(` and `unsigned\nlong x`
+        if (base && cur().nl && !atAttribute() && !(kTypeWords.count(w) && onlySizeWords(words))) break;
         if (atAttribute()) { words.push_back(attribute()); continue; }
         if (w == "_BitInt" && at(1).text == "(") { words.push_back(attribute()); base = true; continue; }  // C23
         if (w == "thread_local" && typeStartAt(0)) { words.push_back(w); p_++; continue; }
@@ -88,7 +97,7 @@ std::vector<std::string> Parser::typeWords() {
         if (kQualWords.count(w)) { words.push_back(w); p_++; continue; }
         if (isQualMacro(w) && at(1).k == T::Ident && !at(1).nl) { words.push_back(w); p_++; continue; }
         // `int WINAPI WinMain(`, `void CALLBACK cb(`: a calling convention from a header
-        if (base && allCaps(w) && at(1).k == T::Ident && at(2).text == "(") {
+        if (base && allCaps(w) && at(1).k == T::Ident && !kAttrWords.count(at(1).text) && at(2).text == "(") {
             declareQualMacro(w);
             words.push_back(w);
             p_++;
@@ -270,6 +279,7 @@ void Parser::structBody(Stmt& s) {
             Type ty = isP(":") ? baseType(words, ptr) : declarator(words, ptr, d->name, nl, false);
             d->loc = nl;
             if (acceptP(":")) d->bits = parseTernary();
+            d->attrs = trailingAttrs();
             d->type = ty;
             s.stmts.push_back(std::move(d));
         } while (acceptP(","));

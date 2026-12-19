@@ -226,7 +226,7 @@ bool Sema::inferable(Type& t) {
 // declared by a C header or the compiler, not visible to us
 
 bool Sema::headerName(Loc l, const std::string& n, Type& t) {
-    if (n == "__func__" || n == "__FILE__") { t = typeOfKind(TK::Str); return true; }
+    if (n == "__func__" || n == "__FUNCTION__" || n == "__PRETTY_FUNCTION__" || n == "__FILE__") { t = typeOfKind(TK::Str); return true; }
     if (n == "__LINE__") { t = typeOfKind(TK::Int); return true; }
     if (!haveInclude_) return false;
     if (n == "stdin" || n == "stdout" || n == "stderr") { t = {TK::Ptr, "FILE*"}; return true; }

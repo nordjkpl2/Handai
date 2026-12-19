@@ -58,6 +58,7 @@ int Parser::pointers() {
         ptrQual_.clear();
         while (cur().k == T::Ident && !cur().nl && kQualWords.count(cur().text))
             ptrQual_ += (ptrQual_.empty() ? "" : " ") + t_[p_++].text;
+        while (atAttribute()) ptrQual_ += (ptrQual_.empty() ? "" : " ") + attribute();  // `T * __attribute__((x)) f(`
     }
     return n;
 }
@@ -75,7 +76,9 @@ void Parser::paramList(std::vector<Param>& ps, bool& variadic) {
             mode = isId("mut") ? PMode::Mut : PMode::Take;
             p_++;
         }
+        inParams_ = true;
         auto w = typeWords();
+        inParams_ = false;
         if (w.empty()) fail("expected a parameter type");
         int ptr = pointers();
         Param pa;
@@ -85,6 +88,7 @@ void Parser::paramList(std::vector<Param>& ps, bool& variadic) {
         pa.type = declarator(w, ptr, pa.name, nl, true);
         adjustParam(pa.type, dimQuals_);
         skipAttrs();
+        trailingAttrs();  // shortcut: `int a __attribute__((unused))` is dropped, keep it if one changes the ABI
         if (acceptP("=")) pa.def = std::shared_ptr<Expr>(parseAssign());
         ps.push_back(std::move(pa));
     } while (acceptP(","));

@@ -205,7 +205,7 @@ std::string Parser::rawGroup() {
 
 std::string Parser::trailingAttrs() {
     std::string out;
-    while (atAttribute() || ((isId("__asm__") || isId("asm")) && at(1).text == "(")) out += " " + rawGroup();
+    while (atAttribute() || ((isId("__asm__") || isId("__asm") || isId("asm")) && at(1).text == "(")) out += " " + rawGroup();
     return out;
 }
 

@@ -94,7 +94,9 @@ StmtP Parser::parseTypedef() {
             full.elem = std::make_shared<Type>(typeFromC(full.c.substr(0, full.c.size() - 1)));
         const bool keep = ty.k == TK::FuncPtr || ty.k == TK::Array || ty.k == TK::Slice || ty.k == TK::Ptr || ty.k == TK::Str;
         s->attrs = trailingAttrs();
-        if (s->attrs.find("vector_size") != std::string::npos || s->attrs.find("ext_vector_type") != std::string::npos) {
+        std::string all = s->attrs;  // the attribute may also stand before the name, among the type words
+        for (const std::string& w : words) all += " " + w;
+        if (all.find("vector_size") != std::string::npos || all.find("ext_vector_type") != std::string::npos) {
             declareArithType(s->name);
             declareType(s->name, TK::Other, s->name, false);
         } else {

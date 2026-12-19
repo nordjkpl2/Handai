@@ -131,10 +131,14 @@ Type Sema::exprImpl(Expr& e, bool allowDecl) {
         }
         case EK::Index: {
             Type bt = expr(*e.kids[0]), it = expr(*e.kids[1]);
+            if (bt.integral() && (it.k == TK::Array || it.k == TK::Slice || it.ptrlike())) {  // `i[arr]` is `arr[i]` in C
+                std::swap(e.kids[0], e.kids[1]);
+                std::swap(bt, it);
+            }
             if (it.known() && !it.integral() && !opaque(it) && !(P_.cpp && opaque(bt)))
                 err(e.kids[1]->loc, "an index must be an integer");
             if (bt.k == TK::Array || bt.k == TK::Slice) return *bt.elem;
-            if (opaque(bt)) return {};
+            if (opaque(bt) || arithOpaque(bt)) return {};  // also a GNU vector (`vector_size`): the C compiler checks it
             if (bt.ptrlike()) return pointee(bt);
             if (bt.known()) err(e.loc, "cannot index a value of type '" + shown(bt) + "'");
             return {};

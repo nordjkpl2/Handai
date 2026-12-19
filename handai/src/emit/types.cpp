@@ -72,7 +72,7 @@ std::string Emitter::decl(const Stmt& d) {
     std::string s = d.isExtern ? "extern " : d.isStatic || d.isConstexpr ? "static " : "";
     const bool addConst = d.isConst && d.type.k != TK::Array && d.type.quals.find("const") == std::string::npos &&
                           d.type.c.compare(0, 6, "const ") != 0;
-    s += declarator(d.type, (addConst ? "const " : "") + d.name) + d.attrs;
+    s += declarator(d.type, (addConst ? "const " : "") + (d.name == "this" ? "hn_this" : d.name)) + d.attrs;  // as its uses (expr.cpp)
     if (d.e && d.e->k == EK::Raw && d.e->text.empty()) s += argsOf(*d.e);  // `T x(a, b)`
     else if (d.e) s += " = " + converted(d.type, *d.e);
     return s;
@@ -100,7 +100,7 @@ void Emitter::members(const Stmt& s) {
             continue;
         }
         pad();
-        o_ << declarator(f.type, f.name) << (f.bits ? " : " + expr(*f.bits, true) : "") << ";\n";
+        o_ << declarator(f.type, f.name) << (f.bits ? " : " + expr(*f.bits, true) : "") << f.attrs << ";\n";
     }
 }
 
