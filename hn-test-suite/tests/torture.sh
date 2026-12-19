@@ -14,6 +14,7 @@ one() {
   timeout 20 $CC -w -O1 -o "$d/ref.exe" "$f" -lm >/dev/null 2>&1 || { echo "SKIP $b"; return; }
   timeout 10 "$d/ref.exe" >/dev/null 2>&1 || { echo "SKIP $b"; return; }
   cp "$f" "$d/$b.hn"; cp "$(dirname "$f")"/*.h "$d/" 2>/dev/null
+  for i in $(sed -n 's/^#include "\(.*\.c\)"/\1/p' "$f"); do cp "$(dirname "$f")/$i" "$d/"; done  # #include "x.c"
   out=$(cd "$d" && CC="$CC -w -O1" timeout 30 "$HN" run "$b.hn" 2>&1); rc=$?
   if [ $rc -eq 0 ]; then echo "ok   $b"; else echo "FAIL $b (rc $rc): $(echo "$out" | tr -d '\015' | grep -m1 -i 'error\|abort' || echo "$out" | head -1)"; fi
   rm -rf "$d"

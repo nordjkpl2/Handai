@@ -312,7 +312,7 @@ std::vector<Token> scan(const std::string& s, const BareNames& bare, const std::
             while (i < n) {
                 char d = s[i];
                 if (std::isalnum((unsigned char)d) || d == '_') {
-                    if (!hex && (d == 'e' || d == 'E')) {
+                    if (hex ? (d == 'p' || d == 'P') : (d == 'e' || d == 'E')) {  // 1e-3, 0x1p-3
                         isf = true;
                         if (at(i + 1) == '+' || at(i + 1) == '-') i++;
                     }

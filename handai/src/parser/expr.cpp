@@ -124,7 +124,7 @@ ExprP Parser::parseUnary() {
             return e;
         }
     }
-    if (isId("sizeof") || isId("_Alignof")) {
+    if (isId("sizeof") || isId("_Alignof") || isId("__alignof__") || isId("__alignof")) {
         const std::string kw = cur().text;
         p_++;
         if (isP("(") && (typeStartAt(1) || unknownPointerAt(1) || (at(2).text == ")" && headerTypedef(1)))) {

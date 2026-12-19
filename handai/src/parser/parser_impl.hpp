@@ -27,7 +27,7 @@ inline const std::set<std::string> kAttrWords = {"_Alignas", "alignas", "__attri
 inline const std::set<std::string> kKeywords = {"return", "if",   "else",   "while",  "for",    "break",
                                          "continue", "sizeof", "do", "switch", "goto",   "static",
                                          "typedef", "case", "default", "extern", "_Static_assert",
-                                         "_Generic", "_Alignof"};
+                                         "_Generic", "_Alignof", "__alignof__", "__alignof"};
 
 // Is the `{` at `open` the body of an enum with data? Some enumerator, at the start of an item, is followed by `(`:
 // `enum Pay { Cash, Card(int last4) }`. (`A = f(1)` has the call after an `=`, so it is not one.)
