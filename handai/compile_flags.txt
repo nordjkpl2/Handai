@@ -1,0 +1,6 @@
+-std=c++26
+-xc++
+-Isrc
+-Wall
+-Wextra
+-DHN_VERSION="0.0.0"

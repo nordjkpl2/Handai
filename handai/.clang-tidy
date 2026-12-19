@@ -1,0 +1,20 @@
+# noise que procura código lento
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  clang-analyzer-*,
+  modernize-use-emplace,
+  modernize-pass-by-value,
+  modernize-use-starts-ends-with,
+  readability-redundant-string-cstr,
+  readability-redundant-string-init,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -performance-inefficient-string-concatenation
+WarningsAsErrors: ''
+HeaderFilterRegex: 'src/.*'
+CheckOptions:
+  performance-for-range-copy.WarnOnAllAutoCopies: true
+  performance-inefficient-vector-operation.EnableProto: false
+  performance-unnecessary-value-param.AllowedTypes: ''

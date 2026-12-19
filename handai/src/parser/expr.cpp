@@ -184,7 +184,7 @@ ExprP Parser::parsePostfix() {
             if (!isP(")")) {
                 const Expr& callee = *c->kids[0];
                 const bool types = callee.k == EK::Ident &&
-                                   (callee.text == "va_arg" || callee.text == "offsetof" || callee.text == "__builtin_offsetof" || callee.text == "__builtin_va_arg" || callee.text == "alignof");
+                                   (callee.text == "va_arg" || callee.text == "offsetof" || callee.text == "__builtin_offsetof" || callee.text == "__builtin_va_arg" || callee.text == "__builtin_types_compatible_p" || callee.text == "alignof");
                 do c->kids.push_back(typeArg(types) ? typeArgExpr() : parseAssign());
                 while (acceptP(","));
             }
