@@ -13,15 +13,15 @@ Abstração de c/c++ removendo coisas desnecessárias do padrão iso/de linguage
 
 você consegue escrever
 
-´´´text
+```text
 for (i = 0; i < 1000000; i++) {
     print("line {}\n", i)
 }
-´´´
+```
 
-´´´text
+```text
 print(print aqui)
-´´´´
+```
 
 que compila
 
