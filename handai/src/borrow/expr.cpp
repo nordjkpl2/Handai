@@ -89,7 +89,10 @@ Origins Borrow::evalValue(Expr& e) {
                 const Origins r = place(*e.kids[0]);
                 taking_ = false;
                 exposed(*e.kids[0]);
-                if (e.kids[0]->k == EK::Ident && e.kids[0]->var) indexChanged(e.kids[0]->var);
+                if (e.kids[0]->k == EK::Ident && e.kids[0]->var) {
+                    indexChanged(e.kids[0]->var);
+                    addressed_.insert(e.kids[0]->var);
+                }
                 if (e.kids[0]->k == EK::Index && e.kids[0]->kids[0]->k == EK::Ident && e.kids[0]->kids[0]->var)
                     forgetElements(e.kids[0]->kids[0]->var, "");
                 return r;
@@ -102,12 +105,16 @@ Origins Borrow::evalValue(Expr& e) {
             }
             const Origins r = eval(*e.kids[0]);
             if (e.text.starts_with("delete") || e.text == "throw ") escapeHeap(*e.kids[0]);
-            if (e.text == "++" || e.text == "--") movedAlong(*e.kids[0]);
+            if (e.text == "++" || e.text == "--") {
+                movedAlong(*e.kids[0]);
+                if (e.kids[0]->k == EK::Ident) parentWrites(e.kids[0]->var, e.loc);
+            }
             return e.text == "++" || e.text == "--" ? r : Origins{};
         }
         case EK::Postfix: {
             const Origins r = eval(*e.kids[0]);
             movedAlong(*e.kids[0]);
+            if (e.kids[0]->k == EK::Ident) parentWrites(e.kids[0]->var, e.loc);
             return r;
         }
         case EK::Binary: {
@@ -146,7 +153,7 @@ Origins Borrow::evalValue(Expr& e) {
             s_ = join(first, s_);
             return a;
         }
-        case EK::Call: return call(e);
+        case EK::Call: threadCall(e); return call(e);
         case EK::Cast: {
             Origins r = eval(*e.kids[0]);
             return carries(e.ctype) ? r : Origins{};
@@ -217,6 +224,7 @@ Origins Borrow::evalValue(Expr& e) {
             // keeps the lambdas it is given (`std::thread t([&] {..})`).
             Origins r;
             const bool lambda = isLambda(e);
+            threadCall(e);
             for (auto& k : e.kids) {
                 const Origins held = eval(*k);
                 escapeHeap(*k);
@@ -240,8 +248,11 @@ Origins Borrow::assign(Expr& e) {
     while (root->k == EK::Member || root->k == EK::Index || (root->k == EK::Unary && root->text == "*"))
         root = root->kids[0].get();
     if (root->k == EK::Ident && root->var) {
+        parentWrites(root->var, e.loc);
+        if (root == e.kids[0].get()) threadOwner(root->var);  // `t = std::thread(..)`
         if (isStaticVar(root->var)) summary().writes.insert(root->var);
         if (root == e.kids[0].get()) indexChanged(root->var);
+        if (root == e.kids[0].get() && e.text == "=") setInt(root->var, e.kids[1].get());
         // `a[i + 1] = x`: which element is not known
         Place p;
         if (e.kids[0]->k == EK::Index && !placeOf(*e.kids[0], p)) forgetElements(root->var, "");

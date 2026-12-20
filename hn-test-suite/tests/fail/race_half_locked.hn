@@ -1,0 +1,13 @@
+// expect-error: two threads share 'n' by reference and one of them changes it
+#include <thread>
+#include <mutex>
+#include <stdio.h>
+int main() {
+    int n = 0
+    std::mutex m
+    std::thread a([&] { std::lock_guard<std::mutex> g(m); n++; })
+    std::thread b([&] { n++; })
+    a.join()
+    b.join()
+    printf("%d\n", n)
+}

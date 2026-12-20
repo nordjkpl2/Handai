@@ -1,0 +1,11 @@
+// expect-error: two threads share 'n' by reference and one of them changes it
+#include <thread>
+void bump(int *p) { *p += 1; }
+int main() {
+    int n = 0
+    std::thread a([&] { bump(&n); })
+    std::thread b([&] { bump(&n); })
+    a.join()
+    b.join()
+    return n
+}

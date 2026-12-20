@@ -1,0 +1,59 @@
+// <hash>: hash_bytes, hash_str, hash_u64, hash_mix. Not cryptographic: for hash tables, dedup, checksums.
+// Same scheme as wyhash (public domain): 64x64->128 multiply-and-fold, 48 bytes per loop step, unaligned 8-byte
+// loads. ~11 GB/s on big inputs, ~1.2 ns for an 8-byte key (bench/lib.hn, clang -O2). Same result on every platform.
+
+static const u64 hash__k0 = 0x2d358dccaa6c78a5, hash__k1 = 0x8bb84b93962eacc9
+static const u64 hash__k2 = 0x4b33a62ed433d4a3, hash__k3 = 0x4d5a2da51de1aa47
+
+// 128-bit product folded to 64 bits: the whole mixing step
+u64 hash_mix(u64 a, u64 b) { unsigned __int128 r = (unsigned __int128)a * b; return (u64)r ^ (u64)(r >> 64) }
+
+static u64 hash__r8(const u8* p) { u64 v; __builtin_memcpy(&v, p, 8); return v }  // one unaligned load (little-endian targets)
+static u64 hash__r4(const u8* p) { u32 v; __builtin_memcpy(&v, p, 4); return v }
+
+u64 hash_bytes(const void* key, usize n, u64 seed) {
+    const u8* p = (const u8*)key
+    u64 a, b
+    seed ^= hash_mix(seed ^ hash__k0, hash__k1)
+    if (n <= 16) {
+        if (n >= 4) {
+            usize m = (n >> 3) << 2
+            a = (hash__r4(p) << 32) | hash__r4(p + m)
+            b = (hash__r4(p + n - 4) << 32) | hash__r4(p + n - 4 - m)
+        } else if (n > 0) {
+            a = ((u64)p[0] << 16) | ((u64)p[n >> 1] << 8) | p[n - 1]
+            b = 0
+        } else { a = 0; b = 0 }
+    } else {
+        usize i = n
+        if (i >= 48) {
+            u64 s1 = seed, s2 = seed
+            while (i >= 48) {  // three independent chains: the multiplies overlap
+                u64 a0 = hash__r8(p) ^ hash__k1, b0 = hash__r8(p + 8) ^ seed
+                u64 a1 = hash__r8(p + 16) ^ hash__k2, b1 = hash__r8(p + 24) ^ s1
+                u64 a2 = hash__r8(p + 32) ^ hash__k3, b2 = hash__r8(p + 40) ^ s2
+                seed = hash_mix(a0, b0)
+                s1 = hash_mix(a1, b1)
+                s2 = hash_mix(a2, b2)
+                p += 48
+                i -= 48
+            }
+            seed ^= s1 ^ s2
+        }
+        while (i > 16) {
+            u64 a0 = hash__r8(p) ^ hash__k1, b0 = hash__r8(p + 8) ^ seed
+            seed = hash_mix(a0, b0)
+            p += 16
+            i -= 16
+        }
+        a = hash__r8(p + i - 16)
+        b = hash__r8(p + i - 8)
+    }
+    unsigned __int128 r = (unsigned __int128)(a ^ hash__k1) * (b ^ seed)
+    return hash_mix((u64)r ^ hash__k0 ^ n, (u64)(r >> 64) ^ hash__k1)
+}
+
+u64 hash_str(const char* s) { return hash_bytes(s, __builtin_strlen(s), 0) }
+
+// integer keys: two multiplies, every input bit reaches every output bit
+u64 hash_u64(u64 x) { return hash_mix(hash_mix(x ^ hash__k0, hash__k1) ^ hash__k0, hash__k1) }

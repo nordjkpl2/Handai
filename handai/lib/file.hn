@@ -1,0 +1,257 @@
+// <file>: file_size, file_exists, read_file, write_file, map_file, unmap_file, file_delete, file_rename.
+// Streaming: file_open, file_create, file_read, file_write, file_close (a handle, -1 on error), and
+// line_open/line_next/line_close for line-by-line reading through a buffer the caller gives. Paths are UTF-8.
+// Straight OS calls, no FILE* buffering: whole-file reads/writes are one open + one read/write (looped past 1 GiB).
+// The caller gives the memory (stack, arena, malloc): read_file(p, buf) fills buf, size it with file_size.
+// map_file maps the file read-only: no copy, pages load on first touch. Best for big files read once or at random.
+// Errors: -1 (sizes/counts) or an empty slice (map_file).
+// macOS takes the POSIX branch: the same calls are also the fastest there (untested).
+
+#ifdef _WIN32
+#include <windows.h>
+
+// UTF-8 -> UTF-16 on the stack: the W calls take every path, the A ones only the local code page
+// shortcut: paths over 1023 UTF-16 units fail, raise the buffer if long paths (\\?\) are needed
+static int file__wide(const char* path, wchar_t* w) { return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, w, 1024) > 0 }
+
+static HANDLE file__open(const char* path, DWORD access, DWORD share, DWORD how, DWORD flags) {
+    wchar_t w[1024]
+    return file__wide(path, w) ? CreateFileW(w, access, share, 0, how, flags, 0) : INVALID_HANDLE_VALUE
+}
+
+i64 file_size(const char* path) {
+    wchar_t w[1024]
+    WIN32_FILE_ATTRIBUTE_DATA d
+    if (!file__wide(path, w) || !GetFileAttributesExW(w, GetFileExInfoStandard, &d)) return -1  // no open: one call
+    return (i64)(((u64)d.nFileSizeHigh << 32) | d.nFileSizeLow)
+}
+
+int file_exists(const char* path) {
+    wchar_t w[1024]
+    return file__wide(path, w) && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES
+}
+
+isize read_file(const char* path, u8[] buf) {
+    HANDLE h = file__open(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN)
+    if (h == INVALID_HANDLE_VALUE) return -1
+    usize got = 0
+    while (got < buf.len) {
+        usize left = buf.len - got
+        DWORD n = 0
+        if (!ReadFile(h, buf.ptr + got, left > 0x40000000 ? 0x40000000 : (DWORD)left, &n, 0)) { CloseHandle(h); return -1 }
+        if (n == 0) break
+        got += n
+    }
+    CloseHandle(h)
+    return (isize)got
+}
+
+// creates or truncates
+isize write_file(const char* path, u8[] data) {
+    HANDLE h = file__open(path, GENERIC_WRITE, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL)
+    if (h == INVALID_HANDLE_VALUE) return -1
+    usize put = 0
+    while (put < data.len) {
+        usize left = data.len - put
+        DWORD n = 0
+        if (!WriteFile(h, data.ptr + put, left > 0x40000000 ? 0x40000000 : (DWORD)left, &n, 0)) { CloseHandle(h); return -1 }
+        put += n
+    }
+    CloseHandle(h)
+    return (isize)put
+}
+
+// the view keeps the mapping alive, so both handles close here and unmap needs only the address
+u8[] map_file(const char* path) {
+    u8* p = 0
+    usize n = 0
+    HANDLE h = file__open(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL)
+    if (h != INVALID_HANDLE_VALUE) {
+        LARGE_INTEGER sz
+        if (GetFileSizeEx(h, &sz) && sz.QuadPart > 0) {  // Windows can't map an empty file
+            HANDLE mp = CreateFileMappingW(h, 0, PAGE_READONLY, 0, 0, 0)
+            if (mp) {
+                p = (u8*)MapViewOfFile(mp, FILE_MAP_READ, 0, 0, 0)
+                if (p) n = (usize)sz.QuadPart
+                CloseHandle(mp)
+            }
+        }
+        CloseHandle(h)
+    }
+    u8[] m = {p, n}
+    return m
+}
+
+void unmap_file(u8[] m) { if (m.ptr) UnmapViewOfFile(m.ptr) }
+
+int file_delete(const char* path) { wchar_t w[1024]; return file__wide(path, w) && DeleteFileW(w) }
+
+// replaces `to` if it exists
+int file_rename(const char* from, const char* to) {
+    wchar_t a[1024], b[1024]
+    return file__wide(from, a) && file__wide(to, b) && MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING)
+}
+
+// the handle is the HANDLE as a number
+isize file_open(const char* path) { return (isize)file__open(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN) }
+
+// creates or truncates; append != 0 keeps the content and writes at the end
+isize file_create(const char* path, int append) {
+    HANDLE h = file__open(path, append ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, append ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL)
+    return (isize)h
+}
+
+// up to buf.len bytes (one call, capped at 1 GiB); 0 at the end, -1 on error
+isize file_read(isize f, u8[] buf) {
+    DWORD n = 0
+    if (!ReadFile((HANDLE)f, buf.ptr, buf.len > 0x40000000 ? 0x40000000 : (DWORD)buf.len, &n, 0)) return -1
+    return (isize)n
+}
+
+// all of data, or -1
+isize file_write(isize f, u8[] data) {
+    usize put = 0
+    while (put < data.len) {
+        usize left = data.len - put
+        DWORD n = 0
+        if (!WriteFile((HANDLE)f, data.ptr + put, left > 0x40000000 ? 0x40000000 : (DWORD)left, &n, 0)) return -1
+        put += n
+    }
+    return (isize)put
+}
+
+void file_close(isize f) { if (f != -1) CloseHandle((HANDLE)f) }
+#else
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+i64 file_size(const char* path) { struct stat s; return stat(path, &s) ? -1 : (i64)s.st_size }
+
+int file_exists(const char* path) { return access(path, F_OK) == 0 }
+
+isize read_file(const char* path, u8[] buf) {
+    int fd = open(path, O_RDONLY)
+    if (fd < 0) return -1
+    usize got = 0
+    while (got < buf.len) {
+        isize n = read(fd, buf.ptr + got, buf.len - got)
+        if (n < 0) { close(fd); return -1 }
+        if (n == 0) break
+        got += (usize)n
+    }
+    close(fd)
+    return (isize)got
+}
+
+isize write_file(const char* path, u8[] data) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)
+    if (fd < 0) return -1
+    usize put = 0
+    while (put < data.len) {
+        isize n = write(fd, data.ptr + put, data.len - put)
+        if (n < 0) { close(fd); return -1 }
+        put += (usize)n
+    }
+    close(fd)
+    return (isize)put
+}
+
+u8[] map_file(const char* path) {
+    u8* p = 0
+    usize n = 0
+    int fd = open(path, O_RDONLY)
+    if (fd >= 0) {
+        struct stat s
+        if (fstat(fd, &s) == 0 && s.st_size > 0) {
+            void* v = mmap(0, (usize)s.st_size, PROT_READ, MAP_PRIVATE, fd, 0)
+            if (v != MAP_FAILED) { p = (u8*)v; n = (usize)s.st_size }
+        }
+        close(fd)  // the mapping stays valid
+    }
+    u8[] m = {p, n}
+    return m
+}
+
+void unmap_file(u8[] m) { if (m.ptr) munmap(m.ptr, m.len) }
+
+int file_delete(const char* path) { return unlink(path) == 0 }
+
+int file_rename(const char* from, const char* to) { return rename(from, to) == 0 }
+
+isize file_open(const char* path) { return open(path, O_RDONLY) }
+
+isize file_create(const char* path, int append) { return open(path, O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC), 0644) }
+
+isize file_read(isize f, u8[] buf) {
+    isize n
+    do n = read((int)f, buf.ptr, buf.len); while (n < 0 && errno == EINTR)
+    return n
+}
+
+isize file_write(isize f, u8[] data) {
+    usize put = 0
+    while (put < data.len) {
+        isize n = write((int)f, data.ptr + put, data.len - put)
+        if (n < 0) { if (errno == EINTR) continue; return -1 }
+        put += (usize)n
+    }
+    return (isize)put
+}
+
+void file_close(isize f) { if (f >= 0) close((int)f) }
+#endif
+
+// Line by line through buf: `struct line_reader r; line_open(&r, path, buf)`, then
+// `for (;;) { u8[] l = line_next(&r); if (r.done) break; ... }` and line_close(&r). A line is a view of buf
+// without its \n (and \r), valid until the next call. A line longer than buf comes in buf-sized pieces with
+// r.cut set; the piece after the last cut one ends the line (it can be empty).
+// 64 KiB is a good buf: one read call per 64 KiB, no copy except moving a cut line to the front.
+struct line_reader { isize f; u8[] buf; usize at; usize end; u8 eof; u8 done; u8 cut; }
+
+int line_open(struct line_reader* r, const char* path, u8[] buf) {
+    r->f = file_open(path)
+    r->buf = buf
+    r->at = 0
+    r->end = 0
+    r->eof = 0
+    r->cut = 0
+    r->done = r->f == -1 || buf.len == 0
+    return !r->done
+}
+
+u8[] line_next(struct line_reader* r) {
+    u8* b = (u8*)r->buf.ptr
+    for (;;) {
+        usize have = r->end - r->at
+        u8* nl = have ? (u8*)__builtin_memchr(b + r->at, '\n', have) : 0
+        if (nl || r->eof || (r->at == 0 && r->end == r->buf.len)) {
+            usize n = nl ? (usize)(nl - (b + r->at)) : have
+            u8* start = b + r->at
+            r->at += nl ? n + 1 : n
+            if (!nl && r->eof && n == 0) r->done = 1  // nothing left: what it returns is not a line
+            r->cut = !nl && !r->eof
+            if (nl && n && start[n - 1] == '\r') n--
+            u8[] line = {start, n}
+            return line
+        }
+        if (r->at) {  // move the cut line to the front, then fill the rest
+            if (have) __builtin_memmove(b, b + r->at, have)
+            r->at = 0
+            r->end = have
+        }
+        u8[] room = {b + r->end, r->buf.len - r->end}
+        isize got = file_read(r->f, room)
+        if (got <= 0) r->eof = 1
+        else r->end += (usize)got
+    }
+}
+
+void line_close(struct line_reader* r) {
+    file_close(r->f)
+    r->f = -1
+    r->done = 1
+}

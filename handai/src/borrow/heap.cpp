@@ -1,5 +1,5 @@
-// Tracks raw C memory: which allocation each var/field/element points at, on every path. Only warns
-// (except slices into freed memory, those are ours so it's an error).
+// Tracks raw C memory: which allocation each var/field/element points at, on every path. Its findings are
+// warnings (errors with --strict); slices into freed memory are always errors.
 // "object" = one allocation (live, freed, maybe freed). "place" = something that can point at one.
 // Pointers from the caller get a symbolic object, so they're checked but never count as our leak.
 // Here: where things point. What happens to them is in heap_events.cpp.
@@ -41,6 +41,7 @@ Place Borrow::home(const Place& p) const {
 
 // What a forgotten element held is still in the array: not ours to call a leak.
 void Borrow::indexChanged(const VarInfo* i) {
+    setInt(i, nullptr);
     const std::string tag = indexTag(i);
     for (auto it = s_.p.begin(); it != s_.p.end();) {
         if (!it->first.second.contains(tag)) { ++it; continue; }

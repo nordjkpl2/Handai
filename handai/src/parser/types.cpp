@@ -21,7 +21,7 @@ bool Parser::typeStartAt(size_t k) const {
         const Token& n = at(k + 1);
         return (n.k == T::Ident && !kKeywords.contains(n.text)) || n.text == "*" || n.text == "&";
     }
-    if (!isKnownTypedef(x.text)) return false;
+    if (!isKnownTypedef(x.text) || hidden(x.text)) return false;
     if (at(k + 1).text == ".") return false;  // `P.make()`: a static method
     if (!isTagName(x.text) || inOwned_) return true;
     const Token& n = at(k + 1);

@@ -45,6 +45,10 @@ struct Obj {              // one allocation, as it stands at this point
     Loc freedAt;
     std::string freedBy;    // "free", "fclose", "realloc", or the function of ours that did it
     int lastLine = 0;
+    // Different on the two sides of an `if`: the key of its condition (guards.cpp) and the state on each side,
+    // so a later test of the same condition knows which. Empty: no such link.
+    std::string guard;
+    std::shared_ptr<const Obj> ifTrue, ifFalse;
 };
 
 struct ObjInfo {          // what never changes about it
@@ -71,6 +75,9 @@ struct Flow {
     std::map<Place, Held> p;
     std::map<int, Obj> o;
     std::map<Place, std::pair<const VarInfo*, Loc>> dangles;  // outlives the function but holds a local's address
+    std::map<const VarInfo*, long long> ints;  // locals with a known constant value (`done = 1`)
+    struct Flag { std::string key; long long ifTrue = 0, ifFalse = 0; };
+    std::map<const VarInfo*, Flag> flags;  // set to a different constant on each side of the `if` with this key
 };
 
 // What a function does with its parameters.
@@ -104,6 +111,7 @@ bool isNullValue(const Expr& e);
 std::string cName(const Expr& call);
 bool isAlloc(const Expr& e);
 bool isLambda(const Expr& e);
+bool writesName(const std::string& text, const std::string& name);  // C++ text assigns or steps `name`
 bool isReference(const Type& t);   // C++ `T&`
 bool keepsPointers(const Type& t);  // a C++ class type whose template arguments can hold one
 std::string releaserOf(const std::string& name);  // "malloc" -> "free", "fopen" -> "fclose"; empty if not one
@@ -162,6 +170,15 @@ private:
     struct Range { long long lo, hi; int branch; };
     std::map<const VarInfo*, Range> ranges_;                  // counters of the `for` loops around
     std::set<const VarInfo*> closures_;  // what they point at, they got from a C++ lambda
+    struct Shared { int threads = 0, locked = 0; bool written = false, told = false; };
+    std::map<const VarInfo*, Shared> shared_;  // locals that thread lambdas capture by reference
+    std::set<const Expr*> spawned_;            // thread lambdas already counted (loops walk a body twice)
+    std::vector<const VarInfo*> fresh_;        // captured by the thread started in this statement
+    std::map<const VarInfo*, std::set<const VarInfo*>> running_;  // captured local -> thread objects not joined yet
+    void threadLambda(const Expr& lambda);
+    void threadCall(const Expr& e);                     // starts (`std::async(..)`) or joins (`t.join()`) a thread
+    void threadOwner(const VarInfo* t);                 // the threads of this statement are held by `t` (null: none)
+    void parentWrites(const VarInfo* v, Loc at);        // the parent changes `v`: a race while a thread sees it
     std::map<const Expr*, std::unique_ptr<VarInfo>> temps_;  // compound literals, as unnamed locals
     std::map<const VarInfo*, int> uses_;  // per full expression
     std::map<const VarInfo*, Loc> movedNow_;
@@ -268,6 +285,13 @@ private:
     void escapeHeap(const Expr& e);
     void escapeObjs(const std::set<int>& objs);
     void assume(const Expr& c, bool truth);  // what a condition says about NULL
+    // ---- related conditions (guards.cpp) ----
+    std::set<const VarInfo*> addressed_;  // locals whose address was taken: changed where we do not see
+    bool condKey(const Expr& c, std::string& key, bool& pos) const;
+    void refine(const Expr& c, bool truth);        // a condition came out `truth`: guarded objects get that side
+    void link(Flow& r, const Flow& a, const Flow& b, const std::string& key, bool pos);  // after an `if`
+    void unlink(const std::string& part);           // a guard or flag whose key has `part` no longer holds
+    void setInt(const VarInfo* v, const Expr* value);
     void leaks(const std::vector<const VarInfo*>& vars, Loc exit);
     void atExit(Loc l);                      // what the caller is left with
     void calleeEffects(Expr& e, const Func& f, const Summary& s);

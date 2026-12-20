@@ -29,7 +29,28 @@ std::string Emitter::argsOf(const Expr& e) {
     return s + (e.member == "{" ? "}" : ")");
 }
 
+// `s.ptr` reads as `(T*)s.ptr`, which C cannot assign to: `=` writes the void* field, the others move it in elements of
+// T through hn_step (lib/core/slice.h, inline), which names the slice once: `xs[i++].ptr++` runs `i++` once.
+std::string Emitter::slicePtrWrite(const Expr& e) {
+    const bool assign = e.k == EK::Assign, step = (e.k == EK::Unary || e.k == EK::Postfix) && (e.text == "++" || e.text == "--");
+    if (!assign && !step) return "";
+    const Expr& x = *e.kids[0];
+    if (x.k != EK::Member || x.member != "ptr") return "";
+    const Type& bt = x.kids[0]->type;
+    const bool viaPtr = x.text == "->" && bt.k == TK::Ptr && bt.elem && bt.elem->k == TK::Slice;
+    if (bt.k != TK::Slice && !viaPtr) return "";
+    usesSlice_ = true;
+    const std::string field = expr(*x.kids[0]) + x.text + "ptr";
+    if (e.text == "=") return "(" + field + " = " + expr(*e.kids[1], true) + ")";
+    const Type& el = viaPtr ? *bt.elem->elem : *bt.elem;
+    const std::string by = step ? std::string("1") : "(" + expr(*e.kids[1], true) + ")";
+    const char op = e.text[0];  // `+` or `-`: C has no other arithmetic on a pointer
+    return "((" + declarator(el, "*") + ")" + (e.k == EK::Postfix ? "hn_stepp" : "hn_step") + "(&" + field + ", " +
+           (op == '-' ? "-" : "") + "(ptrdiff_t)" + by + " * (ptrdiff_t)sizeof(" + declarator(el, "") + ")))";
+}
+
 std::string Emitter::exprInner(const Expr& e, bool top) {
+    if (std::string w = slicePtrWrite(e); !w.empty()) return w;
     auto wrap = [&](const std::string& s) { return top ? s : "(" + s + ")"; };
     switch (e.k) {
         case EK::Int: case EK::Float: case EK::Str: case EK::Char: return e.text;
@@ -107,9 +128,11 @@ std::string Emitter::exprInner(const Expr& e, bool top) {
         }
         case EK::Member: {
             const Type& bt = e.kids[0]->type;
-            if (bt.k == TK::Slice && e.member == "ptr") {  // typed view of the raw pointer
+            const bool viaPtr = e.text == "->" && bt.k == TK::Ptr && bt.elem && bt.elem->k == TK::Slice;
+            if ((bt.k == TK::Slice || viaPtr) && e.member == "ptr") {  // typed view of the raw pointer
                 usesSlice_ = true;
-                return "((" + declarator(*bt.elem, "*") + ")" + expr(*e.kids[0]) + ".ptr)";
+                const Type& el = viaPtr ? *bt.elem->elem : *bt.elem;
+                return "((" + declarator(el, "*") + ")" + expr(*e.kids[0]) + e.text + "ptr)";
             }
             return expr(*e.kids[0]) + (e.arrow ? "->" : e.text) + e.member;
         }

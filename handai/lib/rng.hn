@@ -1,0 +1,34 @@
+// <rng>: rng, rng_seed, rng_auto, rng_next, rng_below, rng_range, rng_f64. Not cryptographic.
+// wyrand: one add and one 64x64->128 multiply per number, 2^64 period; its authors report it passes BigCrush/PractRand.
+// The state is one u64 the caller owns: no global, no lock, one rng per thread.
+
+using <hash><time>
+
+typedef struct { u64 s; } rng
+
+rng rng_seed(u64 seed) { rng r = {seed}; return r }
+
+// different each run: CPU counter, clock and a stack address (ASLR); fine for games/tests, not for keys
+rng rng_auto() { u64 x = 0; return rng_seed(hash_u64(cycles() ^ now_ns() ^ (u64)(usize)&x)) }
+
+u64 rng_next(rng* r) { r->s += 0x2d358dccaa6c78a5; return hash_mix(r->s, r->s ^ 0x8bb84b93962eacc9) }
+
+// uniform in [0, n), no bias: Lemire's multiply-shift, the rare retry costs one divide
+u64 rng_below(rng* r, u64 n) {
+    unsigned __int128 m = (unsigned __int128)rng_next(r) * n
+    u64 low = (u64)m
+    if (low < n) {
+        u64 t = -n % n
+        while (low < t) { m = (unsigned __int128)rng_next(r) * n; low = (u64)m }
+    }
+    return (u64)(m >> 64)
+}
+
+// uniform in [lo, hi], both included
+i64 rng_range(rng* r, i64 lo, i64 hi) {
+    u64 span = (u64)hi - (u64)lo + 1
+    return span ? (i64)((u64)lo + rng_below(r, span)) : (i64)rng_next(r)  // span 0 = the whole i64 range
+}
+
+// uniform in [0, 1): top 53 bits, every value exactly representable
+double rng_f64(rng* r) { return (double)(rng_next(r) >> 11) * 0x1p-53 }

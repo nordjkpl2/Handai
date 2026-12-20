@@ -1,0 +1,62 @@
+// <mem>: mem_page_size, mem_reserve, mem_commit, mem_pages, mem_release, mem_aligned, mem_aligned_free.
+// Pages straight from the OS (VirtualAlloc / mmap): reserve a big address range once, commit as it grows, so a
+// growing buffer never moves or copies. Committed pages start zeroed. Failure returns 0. Page size varies
+// (4 KiB on x86, 16 KiB on Apple Silicon): ask mem_page_size.
+// mem_aligned: heap block on any power-of-two boundary (cache line 64, AVX 32, page 4096).
+
+#ifdef _WIN32
+#include <windows.h>
+#include <malloc.h>
+
+usize mem_page_size() { SYSTEM_INFO s; GetSystemInfo(&s); return s.dwPageSize }
+
+// address space only: no RAM, no commit charge
+void* mem_reserve(usize n) { return VirtualAlloc(0, n, MEM_RESERVE, PAGE_NOACCESS) }
+
+// makes [p, p+n) of a reserved range usable; p and n are rounded out to pages
+int mem_commit(void* p, usize n) { return VirtualAlloc(p, n, MEM_COMMIT, PAGE_READWRITE) != 0 }
+
+// reserve + commit in one call
+void* mem_pages(usize n) { return VirtualAlloc(0, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) }
+
+// n: the size given to mem_reserve/mem_pages (Windows ignores it, POSIX needs it)
+void mem_release(void* p, usize n) { (void)n; VirtualFree(p, 0, MEM_RELEASE) }
+
+void* mem_aligned(usize n, usize align) { return _aligned_malloc(n, align) }
+void mem_aligned_free(void* p) { _aligned_free(p) }
+#else
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+usize mem_page_size() { return (usize)sysconf(_SC_PAGESIZE) }
+
+static void* mem__map(usize n, int prot) {
+    void* p = mmap(0, n, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0)
+    return p == MAP_FAILED ? 0 : p
+}
+
+void* mem_reserve(usize n) { return mem__map(n, PROT_NONE) }
+
+// mprotect wants a page-aligned start: round p down like Windows does
+int mem_commit(void* p, usize n) {
+    usize ps = mem_page_size(), a = (usize)p & ~(ps - 1)
+    return mprotect((void*)a, n + ((usize)p - a), PROT_READ | PROT_WRITE) == 0
+}
+
+void* mem_pages(usize n) { return mem__map(n, PROT_READ | PROT_WRITE) }
+
+void mem_release(void* p, usize n) { munmap(p, n) }
+
+#if defined(__APPLE__)
+// macOS (untested): aligned_alloc only exists from 10.15; posix_memalign everywhere (align >= sizeof(void*))
+void* mem_aligned(usize n, usize align) {
+    void* p = 0
+    return posix_memalign(&p, align < sizeof(void*) ? sizeof(void*) : align, n) ? 0 : p
+}
+#else
+// aligned_alloc wants the size to be a multiple of align
+void* mem_aligned(usize n, usize align) { return aligned_alloc(align, (n + align - 1) & ~(align - 1)) }
+#endif
+void mem_aligned_free(void* p) { free(p) }
+#endif

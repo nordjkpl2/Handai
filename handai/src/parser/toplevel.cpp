@@ -138,6 +138,7 @@ Program Parser::program() {
                 if (!cpp_) throw;
                 p_ = start;
                 blockDepth_ = 0;
+                hidden_.clear();
                 prog.types.resize(types);
                 prog.funcs.resize(funcs);
                 top_.resize(top);

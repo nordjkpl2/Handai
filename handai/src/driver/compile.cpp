@@ -263,9 +263,7 @@ bool compileHn(const std::string& in, const std::string& source, bool unchecked,
     };
     report(found);
     if (failed) return false;
-    std::vector<Diag> memory = borrowCheck(prog);  // needs the types sema filled in
-    if (strict)
-        for (Diag& d : memory) d.error = true;
+    std::vector<Diag> memory = borrowCheck(prog, strict);  // needs the types sema filled in
     report(memory);
     if (failed) return false;
 

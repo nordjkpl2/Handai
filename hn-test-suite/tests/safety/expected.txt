@@ -1,6 +1,6 @@
 alias_field error
 block_escape warning
-data_race silent
+data_race error
 double_free error
 element error
 freed_by_callee error

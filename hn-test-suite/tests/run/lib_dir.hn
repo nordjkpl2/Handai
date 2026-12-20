@@ -1,0 +1,27 @@
+using <std>
+using <str>
+using <file>
+using <dir>
+
+int main() {
+    print("{} {} {}\n", dir_make("tdir"), dir_make("tdir"), is_dir("tdir"))
+    u8 b[64]
+    u8[] p = path_join(b, str_of("tdir"), str_of("ção.txt"))
+    u8 m[1] = {'x'}
+    write_file((const char*)p.ptr, m)
+    dir_make("tdir/sub")
+    struct dir_list l
+    int files = 0, dirs = 0
+    dir_open(&l, "tdir")
+    for (const char* n = dir_next(&l); n; n = dir_next(&l)) { if (l.is_dir) dirs++; else files++ }
+    dir_close(&l)
+    print("{} {}\n", files, dirs)
+    print("{} {}\n", dir_remove("tdir"), file_delete((const char*)p.ptr))
+    print("{} {}\n", dir_remove("tdir/sub"), dir_remove("tdir"))
+    u8[] q = str_of("a/b/c.tar.gz")
+    u8[] d = path_dir(q)
+    u8[] e = path_ext(q)
+    u8[] f = path_base(q)
+    print("{} {} {} {}\n", (int)d.len, (int)e.len, (int)f.len, (int)path_ext(str_of(".bashrc")).len)
+    print("{} {}\n", (int)path_dir(str_of("/x")).len, (int)path_join(b[0:4], str_of("ab"), str_of("cd")).len)
+}

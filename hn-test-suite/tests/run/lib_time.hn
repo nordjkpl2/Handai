@@ -1,0 +1,10 @@
+// not-in-c: unix_ms now_s
+using <std>
+using <time>
+
+int main() {
+    u64 a = now_ns(), c = cycles()
+    sleep_ms(20)
+    u64 ms = (now_ns() - a) / 1000000
+    print("{} {}\n", ms >= 19 && ms < 1000, cycles() > c)
+}

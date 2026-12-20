@@ -75,6 +75,7 @@ private:
     void block(const Stmt& b, const std::vector<VarInfo*>* extra = nullptr, const std::string& tail = "");
     std::string expr(const Expr& e, bool top = false);
     std::string exprInner(const Expr& e, bool top);
+    std::string slicePtrWrite(const Expr& e);  // `s.ptr = p`, `s.ptr += n`, `s.ptr++`: "" when e is not one
     std::string fmtArgs(const Expr& e);
     std::string formatCall(const Expr& e);
     std::string sortCall(const Expr& e);

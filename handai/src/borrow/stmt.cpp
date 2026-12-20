@@ -2,6 +2,7 @@
 #include "borrow_impl.hpp"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace hn {
 
@@ -22,6 +23,7 @@ void Borrow::stmt(Stmt& s) {
         case SK::Expr:
             full([&] {
                 eval(*s.e);
+                threadOwner(nullptr);  // `std::thread(..).detach()`: nobody joins it
                 if (isAlloc(*s.e) && heapWarnings_)
                     warn(s.e->loc, "the allocated memory is thrown away: keep the pointer and free() it");
             });
@@ -95,6 +97,7 @@ void Borrow::label(const std::string& name) {
 void Borrow::decl(Stmt& s) {
     if (!s.var) return;
     indexChanged(s.var);
+    setInt(s.var, s.e.get());
     VState st;
     if (s.var->ref) {  // a range-for reference points where the element lives
         full([&] { st.borrows = place(*s.e); });
@@ -117,6 +120,10 @@ void Borrow::decl(Stmt& s) {
         });
         noteAliases(s.var, st.borrows);
         if (closure(*s.e)) closures_.insert(s.var);
+        if (s.type.c.contains("thread") && s.e->k == EK::Raw)  // `std::thread t([&] {..})`
+            for (auto& k : s.e->kids)
+                if (isLambda(*k)) threadLambda(*k);
+        threadOwner(s.var);
         if (isStaticVar(s.var)) escape(st.borrows, {}, s.e->loc, s.type);
         if (holds) h = valueOf(*s.e);
         long long v = 0;
@@ -197,13 +204,21 @@ void Borrow::returned(const Origins& r, Loc l, bool lambda) {
 
 void Borrow::branch(Stmt& s) {
     full([&] { eval(*s.e); });
+    std::string key;
+    bool pos = true;
+    if (!condKey(*s.e, key, pos)) {  // not a test of a value: flags set in it can still tell its sides apart
+        key = "\2" + std::to_string(reinterpret_cast<std::uintptr_t>(&s)) + "\2";
+        unlink(key);  // the last time it ran
+    }
     const Flow before = s_;
     branch_++;
     assume(*s.e, true);
+    refine(*s.e, true);
     stmt(*s.body);
     Flow a = std::move(s_);
     s_ = before;
     assume(*s.e, false);
+    refine(*s.e, false);
     if (s.els) stmt(*s.els);
     Flow b = std::move(s_);
     branch_--;
@@ -220,6 +235,7 @@ void Borrow::branch(Stmt& s) {
         }
     }
     s_ = join(a, b);
+    if (a.live && b.live) link(s_, a, b, key, pos);
 }
 
 bool Borrow::alwaysTrue(const Expr* c) {

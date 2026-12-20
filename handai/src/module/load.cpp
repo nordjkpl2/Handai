@@ -220,13 +220,13 @@ void append(V& to, V& from) {
     for (auto& x : from) to.push_back(std::move(x));
 }
 
-// The headers of the user's files, as a C file of only their preprocessor lines.
+// The headers of the program's files, packages included (their headers reach the C too), as a C file of only
+// their preprocessor lines.
 CHeaders headersOf(const std::vector<Source>& sources, const Preprocessor& preprocess) {
     std::string probe;
     std::vector<std::string> dirs;
     bool includes = false;
     for (const Source& s : sources) {
-        if (!s.package.empty()) continue;
         const std::string dir = s.dir.string();
         if (std::find(dirs.begin(), dirs.end(), dir) == dirs.end()) dirs.push_back(dir);
         for (const Token& t : s.tokens) {
@@ -276,9 +276,11 @@ Program load(const std::string& root, const std::string& source, std::vector<std
     // C++ anywhere in the program makes the whole output C++
     const bool cpp = std::any_of(loader.sources.begin(), loader.sources.end(),
                                  [](const Source& s) { return s.package.empty() && looksCpp(s.tokens); });
+    std::vector<Diag> cppWarnings;
     if (cpp) {
         std::set<std::string> types, templates;
         for (const Source& s : loader.sources) cppNames(s.tokens, types, templates);
+        cppHeaderNames(loader.sources, types, templates, cppWarnings);
         for (Source& s : loader.sources)
             if (s.package.empty()) joinCppNames(s.tokens, types, templates);
     }
@@ -335,6 +337,7 @@ Program load(const std::string& root, const std::string& source, std::vector<std
         for (auto& [tag, de] : p.dataEnums) all.dataEnums[tag] = std::move(de);
         all.headerMacros.insert(p.headerMacros.begin(), p.headerMacros.end());
     }
+    append(all.warnings, cppWarnings);
     if (mine > 1) all.types = orderTypes(all.types);
     all.cheaders = headers;  // a copy shares what was already read
     all.cpp = cpp || emitCpp;  // emitCpp changes only the output: the .hn is still read as hn

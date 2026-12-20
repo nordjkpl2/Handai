@@ -1,0 +1,19 @@
+using <std>
+using <num>
+
+int main() {
+    char b[24]
+    usize n = fmt_u64(b, 18446744073709551615u)
+    print("{} {}\n", b, n)
+    fmt_i64(b, -9223372036854775807 - 1); print("{}\n", b)
+    fmt_i64(b, 0); print("{}\n", b)
+    fmt_i64(b, 7); print("{}\n", b)
+    fmt_i64(b, -42); print("{}\n", b)
+    const char* e
+    i64 v = parse_i64("-9223372036854775808x", &e)
+    print("{} {}\n", v == -9223372036854775807 - 1, *e)
+    const char* s = "9223372036854775808"
+    print("{} {}\n", parse_i64(s, &e), e == s)
+    s = "abc"
+    print("{} {} {}\n", parse_i64(s, &e), e == s, parse_i64("+15", 0))
+}

@@ -1,0 +1,34 @@
+// C++ that hn does not follow goes to the C++ compiler as written, in its place
+#include <cstdio>
+#include <vector>
+#include <map>
+#include <string>
+using namespace std
+
+consteval int sq(int x) { return x * x; }
+constexpr int cube(int x) { return x * x * x; }
+constinit int g = sq(3)  // needs sq's body before it
+constexpr int c = cube(2)
+
+template <typename T> concept Num = requires(T a) { a + a; };
+template <Num T> T add(T a, T b) { return a + b; }
+
+namespace geo { struct P { int x, y; }; int sum(P p) { return p.x + p.y; } }
+
+struct Shape { virtual ~Shape() = default; virtual int area() const = 0; };
+struct Sq : Shape { int s; explicit Sq(int s) : s(s) {} int area() const override { return s * s; } };
+
+template <typename T> struct Name { static const char* get() { return "?"; } };
+template <> struct Name<int> { static const char* get() { return "int"; } };
+
+int main() {
+    map<string, vector<int>> m
+    m["a"].push_back(1)
+    vector<int> v{1, 2, 3}  // `vector` known from <vector> under `using namespace std`
+    int a = 1, b = 2, z = 0
+    bool r = a < b > z  // a compare, not a template
+    Sq q(3)
+    printf("%d %d %d %d %d\n", g, c, add(2, 3), geo::sum({1, 2}), q.area())
+    printf("%zu %zu %d %s %s\n", m.size(), v.size(), (int)r, Name<int>::get(), Name<double>::get())
+    return 0
+}

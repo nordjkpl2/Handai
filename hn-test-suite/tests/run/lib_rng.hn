@@ -1,0 +1,18 @@
+// not-in-c: rng_auto now_ns
+using <std>
+using <rng>
+
+int main() {
+    rng r = rng_seed(42)
+    int ok = 1, seen[6] = {0}
+    for (int i = 0; i < 6000; i++) {
+        i64 x = rng_range(&r, -3, 2)
+        if (x < -3 || x > 2) ok = 0
+        else seen[x + 3]++
+        double f = rng_f64(&r)
+        if (f < 0 || f >= 1) ok = 0
+    }
+    for (int i = 0; i < 6; i++) if (seen[i] < 800 || seen[i] > 1200) ok = 0
+    rng a = rng_seed(7), b = rng_seed(7)
+    print("{} {} {}\n", ok, rng_next(&a) == rng_next(&b), rng_below(&r, 1))
+}

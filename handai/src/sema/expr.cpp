@@ -333,7 +333,9 @@ Type Sema::ident(Expr& e) {
 
 Type Sema::memberExpr(Expr& e) {
     Type bt = expr(*e.kids[0]);
-    if (bt.k == TK::Slice && e.text == ".") {  // s.len, s.ptr
+    const bool viaPtr = e.text == "->" && bt.k == TK::Ptr && bt.elem && bt.elem->k == TK::Slice;  // `u8[]* p`: p->len
+    if ((bt.k == TK::Slice && e.text == ".") || viaPtr) {  // s.len, s.ptr
+        if (viaPtr) bt = *bt.elem;
         if (e.member == "len") return {TK::ULLong, "size_t"};
         if (e.member == "ptr") return ptrTo(*bt.elem);
         err(e.loc, "a slice has only .len and .ptr");

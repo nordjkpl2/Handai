@@ -1,0 +1,27 @@
+// the same test, or a flag set on one side, tells which side of an earlier `if` freed the memory
+#include <stdlib.h>
+#include <stdio.h>
+int opposite(int x) {
+    char* p = malloc(10)
+    if (!p) return 1
+    if (x) free(p)
+    if (!x) { p[0] = 1; free(p) }
+    return 0
+}
+int optional(int own) {
+    char* q = 0
+    if (own) q = malloc(4)
+    if (own) free(q)
+    return 0
+}
+int flag(int x) {
+    char* p = malloc(10)
+    if (!p) return 1
+    int done = 0
+    if (x > 3) { free(p); done = 1 }
+    if (!done) free(p)
+    return 0
+}
+int main() {
+    printf("%d\n", opposite(0) + opposite(1) + optional(0) + optional(1) + flag(2) + flag(5))
+}

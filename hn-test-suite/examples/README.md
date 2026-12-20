@@ -48,7 +48,7 @@ total = legacy_sum(v, 3)          int legacy_sum(const int *v, int n) { ... }
 
 ### Memory warnings
 
-Errors on slices and `owned<T>`; warnings on raw C pointers, may miss (`--strict` = errors, `.c` too). Compile time only. Runtime: `hn run main.hn -fsanitize=address` (clang; slow)
+Errors on slices, `owned<T>`, raw C pointers and threads sharing a written local; may miss. `.c` files only warn (`--strict` = errors). Compile time only. Runtime: `hn run main.hn -fsanitize=address` (clang; slow)
 
 ### C headers
 

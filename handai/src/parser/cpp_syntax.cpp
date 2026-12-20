@@ -42,6 +42,17 @@ bool Parser::cppItemAhead(bool& isFunction) const {
     const std::string& w = cur().text;
     if (w == "class" || w == "namespace" || w == "template" || w == "using" || w == "friend") return true;
     if (w == "enum" && (at(1).text == "class" || at(1).text == "struct")) return true;
+    // `constexpr int sq(int x) { .. }`: kept in its place, since a constant initializer after it needs the body
+    if (w == "consteval" || w == "constexpr") {
+        for (size_t k = 1; at(k).k != T::Eof; k++) {
+            const std::string& x = at(k).text;
+            if (x == "=" || x == ";" || x == "{") return false;  // a constant: hn reads it
+            if (x != "(") continue;
+            const size_t end = pastGroup(k);
+            return end && (at(end).text == "{" || at(end).text == "->" || at(end).text == "noexcept" ||
+                           at(end).text == "const" || at(end).text == "requires");
+        }
+    }
     if (w == "extern" && at(1).text == "\"C++\"") return true;
     if (w == "struct" || w == "union") {
         size_t k = 1;

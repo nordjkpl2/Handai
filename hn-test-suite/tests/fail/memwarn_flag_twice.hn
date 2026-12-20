@@ -1,0 +1,11 @@
+// expect-error: double free: 'p' was already freed at line 7
+#include <stdlib.h>
+int f(int c) {
+    char* p = malloc(10)
+    if (!p) return 1
+    int done = 0
+    if (c) { free(p); done = 1 }
+    if (done) free(p)
+    return 0
+}
+int main() { return f(1) }

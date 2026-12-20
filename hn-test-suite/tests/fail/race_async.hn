@@ -1,0 +1,10 @@
+// expect-error: two threads share 'n' by reference and one of them changes it
+#include <future>
+int main() {
+    int n = 0
+    auto f = std::async(std::launch::async, [&] { n++; })
+    auto g = std::async(std::launch::async, [&] { n++; })
+    f.get()
+    g.get()
+    return n
+}

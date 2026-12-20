@@ -33,7 +33,8 @@ StmtP Parser::parseDecl(bool inFor, std::vector<std::string>* wordsIn, bool isSt
     int shared = 0;
     while (isP("[") && at(1).k == T::Punct && at(1).text == "]") { p_ += 2; shared++; }
     do {
-        int ptr = pointers();
+        if (shared) ptrQual_.clear();
+        int ptr = shared ? 0 : pointers();  // `int[]* p`: the `*` is the slice's (sliceSuffix), not the element's
         sharedSlices_ = shared;
         if (isAuto && std::all_of(words.begin(), words.end(), [](const std::string& w) { return kQualWords.contains(w); }))
             ptr = 0;  // `auto *p = &v`: the pointer comes from the value
@@ -42,6 +43,7 @@ StmtP Parser::parseDecl(bool inFor, std::vector<std::string>* wordsIn, bool isSt
         auto d = mkS(SK::Decl, nloc);
         refAllowed_ = blockDepth_ > 0 && !wordsIn;  // `int &r = xs[i]`: another name for it
         Type ty = declarator(words, ptr, d->name, nloc, false);
+        if (blockDepth_ > 0 && isKnownTypedef(d->name)) hidden_.push_back(d->name);  // C: the name is the variable's now
         const bool ref = sawRef_;
         d->loc = nloc;
         d->attrs = trailingAttrs();

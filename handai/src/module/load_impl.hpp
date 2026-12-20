@@ -20,6 +20,10 @@ struct Source {
     std::set<std::string> own;  // automatic names the file defines itself
 };
 
+// cpp_headers.cpp: names from the C++ headers the user's files include, by libclang; one warning when it cannot
+void cppHeaderNames(const std::vector<Source>& sources, std::set<std::string>& types, std::set<std::string>& templates,
+                    std::vector<Diag>& warnings);
+
 // paths.cpp
 std::filesystem::path resolve(const std::filesystem::path& dir, const std::string& quoted, Loc at);  // the file of a `using "x.hn"`
 std::string packageName(const std::string& written);                                                  // "std.hn" -> "std"

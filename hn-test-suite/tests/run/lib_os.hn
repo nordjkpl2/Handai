@@ -1,0 +1,17 @@
+using <std>
+using <os>
+
+int main() {
+    u8 b[64]
+    int n0 = arg_count()
+    const char* a0 = arg_get(0)
+    const char* past = arg_get(n0)
+    print("{} {}\n", n0 >= 1, a0 != 0 && past == 0)
+    print("{}\n", env_set("HN_T", "ção"))
+    isize n = env_get("HN_T", b)
+    print("{} {}\n", n, (char*)b)
+    env_set("HN_T", 0)
+    isize gone = env_get("HN_T", b)
+    isize cut = env_get("PATH", b[0:2])
+    print("{} {}\n", gone, cut > 2)
+}

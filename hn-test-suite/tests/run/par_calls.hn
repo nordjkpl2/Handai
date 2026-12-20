@@ -1,0 +1,17 @@
+// calls inside parfor that only read shared memory, or write the iteration's own element
+#include <stdio.h>
+#include <string.h>
+int sum(const int *a, int n) { int s = 0; for (int k = 0; k < n; k++) s += a[k]; return s }
+void set(int *p, int v) { *p = v }
+int main() {
+    int in[4] = {1, 2, 3, 4}
+    int out[64]
+    char names[64][8]
+    parfor (int i = 0; i < 64; i++) {
+        set(&out[i], sum(in, 4) + i)
+        memset(names[i], 0, 8)
+        names[i][0] = (char)('a' + i % 26)
+        out[i] += (int)strlen(names[i])
+    }
+    printf("%d %d %c\n", out[0], out[63], names[2][0])
+}

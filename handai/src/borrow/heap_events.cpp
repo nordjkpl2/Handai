@@ -127,6 +127,7 @@ void Borrow::releaseHeld(Held& h, const std::string& name, Loc l, const std::str
         if (!info.symbolic && by != "realloc" && !by.starts_with("move:") && info.deleter != by)
             hwarn(l, "'" + name + "' was made at " + ln(info.at) + " and needs " + info.deleter + "(), not " + call + "()");
         o.life = maybe && o.life != Life::Freed ? Life::Maybe : Life::Freed;
+        o.guard.clear();
         o.freedAt = l;
         o.freedBy = by;
         o.told = false;
@@ -413,6 +414,7 @@ void Borrow::calleeEffects(Expr& e, const Func& f, const Summary& s) {
                 if (heldElsewhere(id, t)) {  // someone else still points into it
                     Obj& o = s_.o[id];
                     o.life = Life::Maybe;
+                    o.guard.clear();
                     o.freedBy = "move:" + (f.method.empty() ? f.name : f.method);
                     o.freedAt = e.loc;
                     o.told = false;

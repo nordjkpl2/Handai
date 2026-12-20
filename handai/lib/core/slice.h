@@ -3,6 +3,7 @@
 // --unchecked (HN_UNCHECKED) drops the checks.
 #include <stdio.h>
 #include <stdlib.h>
+#include <stddef.h>
 
 // The C form of every `T[]`. `ptr` is the first element, `len` counts elements, not bytes.
 // The element type is not stored: each generated access passes `sizeof(T)` and casts the result.
@@ -46,6 +47,10 @@ static inline hn_slice hn_sub(hn_slice s, size_t lo, size_t hi, size_t sz) {
     hn_slice r = {(char*)s.ptr + lo * sz, hi - lo};
     return r;
 }
+
+// `s.ptr += n`, `++s.ptr`: moves the view's start by `bytes`, gives the new start; hn_stepp gives the old (`s.ptr++`)
+static inline void* hn_step(void** p, ptrdiff_t bytes) { return *p = (char*)*p + bytes; }
+static inline void* hn_stepp(void** p, ptrdiff_t bytes) { void* o = *p; *p = (char*)o + bytes; return o; }
 
 // `p[lo:hi]` on a plain C pointer: the same view. A pointer has no length, so only lo <= hi can be checked.
 static inline hn_slice hn_subp(void* p, size_t lo, size_t hi, size_t sz) {

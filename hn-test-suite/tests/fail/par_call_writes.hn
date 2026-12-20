@@ -1,0 +1,8 @@
+// expect-error: 'memset' may write the shared 'out'
+#include <string.h>
+void f(char *out, int n) {
+    parfor (int i = 0; i < n; i++) {
+        memset(out, 0, 4)
+    }
+}
+int main() { return 0 }

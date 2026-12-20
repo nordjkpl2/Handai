@@ -1,0 +1,8 @@
+// expect-error: through 'q', which points into the shared 'out'
+void f(int *out, int n) {
+    parfor (int i = 0; i < n; i++) {
+        int *q = out
+        q[0] = i
+    }
+}
+int main() { return 0 }

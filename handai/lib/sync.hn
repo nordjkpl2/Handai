@@ -1,0 +1,99 @@
+// <sync>: mutex, atomics, queue (bounded, blocking, fixed element size).
+// mutex: SRWLOCK on Windows, pthread_mutex elsewhere. Zero-filled = unlocked, so `mutex m = {0}` or a global
+// needs no init call. Uncontended lock/unlock = one atomic each, no syscall.
+// Atomics: <stdatomic.h> comes with this package (atomic_int, atomic_fetch_add, ...); the C11 ones compile to
+// single instructions, a wrapper would add nothing.
+// queue: ring over a buffer the caller gives (stack, arena, heap: queue_init allocates nothing). push/pop
+// copy elem bytes and block while full/empty; queue_close wakes everyone, push then returns 0 and pop drains
+// what is left, then returns 0. Cost: one lock + memcpy per op, a wake-up only when someone waits.
+// Typed `chan<T>` (element type checked, moves) is phase 4 of the compiler; this is its runtime.
+
+#include <stdatomic.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+typedef SRWLOCK mutex
+typedef CONDITION_VARIABLE sync__cond
+void mutex_lock(mutex* m) { AcquireSRWLockExclusive(m) }
+void mutex_unlock(mutex* m) { ReleaseSRWLockExclusive(m) }
+int mutex_trylock(mutex* m) { return TryAcquireSRWLockExclusive(m) != 0 }
+typedef mutex sync__lock
+#define sync__lock_ mutex_lock
+#define sync__unlock_ mutex_unlock
+static void sync__wait(sync__cond* c, sync__lock* m) { SleepConditionVariableSRW(c, m, INFINITE, 0) }
+static void sync__wake(sync__cond* c) { WakeConditionVariable(c) }
+static void sync__wake_all(sync__cond* c) { WakeAllConditionVariable(c) }
+#else
+#include <pthread.h>
+typedef pthread_mutex_t sync__lock  // the queue's lock: condition variables need a pthread mutex
+typedef pthread_cond_t sync__cond
+#if defined(__APPLE__)
+// macOS (untested): pthread initializers are not zeros, os_unfair_lock's is
+#include <os/lock.h>
+typedef os_unfair_lock mutex
+void mutex_lock(mutex* m) { os_unfair_lock_lock(m) }
+void mutex_unlock(mutex* m) { os_unfair_lock_unlock(m) }
+int mutex_trylock(mutex* m) { return os_unfair_lock_trylock(m) }
+#else
+typedef pthread_mutex_t mutex  // glibc/musl: PTHREAD_MUTEX_INITIALIZER is all zeros
+void mutex_lock(mutex* m) { pthread_mutex_lock(m) }
+void mutex_unlock(mutex* m) { pthread_mutex_unlock(m) }
+int mutex_trylock(mutex* m) { return pthread_mutex_trylock(m) == 0 }
+#endif
+static void sync__lock_(sync__lock* m) { pthread_mutex_lock(m) }
+static void sync__unlock_(sync__lock* m) { pthread_mutex_unlock(m) }
+static void sync__wait(sync__cond* c, sync__lock* m) { pthread_cond_wait(c, m) }
+static void sync__wake(sync__cond* c) { pthread_cond_signal(c) }
+static void sync__wake_all(sync__cond* c) { pthread_cond_broadcast(c) }
+#endif
+
+typedef struct queue {
+    sync__lock m
+    sync__cond not_full, not_empty
+    char* buf
+    usize elem, cap, head, count
+    int closed, wait_push, wait_pop  // waiters: skip the wake call when nobody sleeps
+} queue
+
+// buf holds cap * elem bytes
+void queue_init(queue* q, void* buf, usize cap, usize elem) {
+    *q = (queue){0}  // zero = valid SRWLOCK/CONDITION_VARIABLE and glibc/musl mutex/cond
+#if defined(__APPLE__)
+    pthread_mutex_init(&q->m, 0); pthread_cond_init(&q->not_full, 0); pthread_cond_init(&q->not_empty, 0)
+#endif
+    q->buf = (char*)buf; q->cap = cap; q->elem = elem
+}
+
+int queue_push(queue* q, const void* v) {
+    sync__lock_(&q->m)
+    while (q->count == q->cap && !q->closed) { q->wait_push++; sync__wait(&q->not_full, &q->m); q->wait_push-- }
+    if (q->closed) { sync__unlock_(&q->m); return 0 }
+    usize i = q->head + q->count
+    if (i >= q->cap) i -= q->cap
+    memcpy(q->buf + i * q->elem, v, q->elem)
+    q->count++
+    if (q->wait_pop) sync__wake(&q->not_empty)
+    sync__unlock_(&q->m)
+    return 1
+}
+
+int queue_pop(queue* q, void* out) {
+    sync__lock_(&q->m)
+    while (q->count == 0 && !q->closed) { q->wait_pop++; sync__wait(&q->not_empty, &q->m); q->wait_pop-- }
+    if (q->count == 0) { sync__unlock_(&q->m); return 0 }
+    memcpy(out, q->buf + q->head * q->elem, q->elem)
+    if (++q->head == q->cap) q->head = 0
+    q->count--
+    if (q->wait_push) sync__wake(&q->not_full)
+    sync__unlock_(&q->m)
+    return 1
+}
+
+void queue_close(queue* q) {
+    sync__lock_(&q->m)
+    q->closed = 1
+    sync__wake_all(&q->not_full)
+    sync__wake_all(&q->not_empty)
+    sync__unlock_(&q->m)
+}

@@ -69,9 +69,10 @@ private:
     // A name with no declaration in view: a standard header may have it (the driver asks, driver/autoinclude.cpp)
     void noteMissing(Loc l, const std::string& n) {
         if (P_.plainC || P_.cpp || lax()) return;
+        if (curFn_ && !curFn_->package.empty()) return;  // a package's own #includes are not probed (load.cpp headersOf): the C compiler sees them
         if (const CDecls* h = headers())
             if (h->declares(n) || h->funcMacros.contains(n) || h->typedefs.contains(n)) return;  // an `#include` already gives it
-        P_.missing.push_back({n, l});
+        P_.missing.emplace_back(n, l);
     }
     // Standard typedef names (FILE, uint8_t) in a declared type: their header may be missing too.
     // shortcut: only types of declared names (variables, parameters); casts, sizeof and fields are left to C.

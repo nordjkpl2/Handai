@@ -20,7 +20,7 @@ std::string Emitter::declarator(const Type& t, const std::string& name) {
             case TK::Owned: return declarator(*t.elem, "*" + name);
             case TK::Ptr:
                 if (t.elem && t.elem->k == TK::Array) return declarator(*t.elem, "(*" + name + ")");
-                if (t.elem && t.elem->k == TK::FuncPtr) return declarator(*t.elem, "*" + name);
+                if (t.elem && (t.elem->k == TK::FuncPtr || t.elem->k == TK::Slice)) return declarator(*t.elem, "*" + name);
                 break;
             case TK::FuncPtr: {
                 std::string ps;

@@ -28,6 +28,10 @@ void joinMemory(Flow& r, const Flow& b) {
         if (!inB.contains(id) || y.absent) { x.lastLine = std::max(x.lastLine, y.lastLine); continue; }
         if (!inA.contains(id) || x.absent) { const int line = x.lastLine; x = y; x.lastLine = std::max(line, y.lastLine); continue; }
         if (x.life != y.life) x.life = Life::Maybe;
+        if (x.guard != y.guard || x.ifTrue != y.ifTrue || x.ifFalse != y.ifFalse) {  // linked to different tests
+            x.guard.clear();
+            x.ifTrue = x.ifFalse = nullptr;
+        }
         if (!x.freedAt.line) { x.freedAt = y.freedAt; x.freedBy = y.freedBy; }
         x.escaped |= y.escaped;
         x.told |= y.told;
@@ -76,6 +80,12 @@ Flow join(const Flow& a, const Flow& b) {
     if (!b.live) return a;
     Flow r = a;
     joinMemory(r, b);
+    std::erase_if(r.ints, [&](const auto& n) { auto o = b.ints.find(n.first); return o == b.ints.end() || o->second != n.second; });
+    std::erase_if(r.flags, [&](const auto& f) {
+        auto o = b.flags.find(f.first);
+        return o == b.flags.end() || o->second.key != f.second.key || o->second.ifTrue != f.second.ifTrue ||
+               o->second.ifFalse != f.second.ifFalse;
+    });
     for (auto& [var, y] : b.v) {
         auto it = r.v.find(var);
         if (it == r.v.end()) { r.v[var] = y; continue; }
@@ -142,6 +152,69 @@ bool keepsNothing(const std::string& n) {
 
 bool isLambda(const Expr& e) { return e.k == EK::Raw && !e.text.empty() && e.text[0] == '['; }
 
+// C++ methods that only read the object (`v.size()`); any other method call is taken as a change.
+bool readsOnly(const std::string& m) {
+    static const std::set<std::string> names = {
+        "size", "length", "empty", "capacity", "max_size", "begin", "end", "cbegin", "cend", "rbegin", "rend",
+        "find", "count", "contains", "at", "front", "back", "data", "c_str", "substr", "compare", "starts_with",
+        "ends_with", "lower_bound", "upper_bound", "equal_range", "load", "get", "value", "has_value", "test",
+        "joinable", "get_id", "native_handle"};
+    return names.contains(m);
+}
+
+// `n++`, `--n`, `n = `, `n += `, `s.x = `, `a[i] = `, `v.push_back(x)`, `&n` passed on, in C++ source text.
+// shortcut: text, not a parse; `n` given to a `T&` parameter (`f(n)`) is not seen; use headers when they are read.
+bool writesName(const std::string& s, const std::string& n) {
+    auto word = [](char c) { return std::isalnum((unsigned char)c) || c == '_'; };
+    const size_t from = s.starts_with("[") ? s.find(']') : 0;  // past a lambda's captures: `[&n]` is not `&n`
+    for (size_t i = s.find(n, from == std::string::npos ? 0 : from); i != std::string::npos; i = s.find(n, i + 1)) {
+        const size_t end = i + n.size();
+        if ((i && (word(s[i - 1]) || s[i - 1] == '.' || s[i - 1] == '>' || s[i - 1] == ':')) || (end < s.size() && word(s[end])))
+            continue;
+        size_t b = i;
+        while (b && s[b - 1] == ' ') b--;
+        if (b >= 2 && (s.compare(b - 2, 2, "++") == 0 || s.compare(b - 2, 2, "--") == 0)) return true;
+        if (b >= 1 && s[b - 1] == '&' && (b < 2 || s[b - 2] != '&')) {  // `&n`, not `a & n` or `a && n`
+            size_t p = b - 1;
+            while (p && s[p - 1] == ' ') p--;
+            if (!p || !(word(s[p - 1]) || s[p - 1] == ')' || s[p - 1] == ']')) return true;
+        }
+        size_t j = end;
+        std::string method;  // the member just passed, if any
+        for (;;) {  // past `.x`, `->x`, `[..]`, `.f(..)` that only reads
+            while (j < s.size() && s[j] == ' ') j++;
+            if (j < s.size() && s[j] == '(' && !method.empty()) {
+                if (!readsOnly(method)) return true;
+                for (int d = 0; j < s.size(); j++)
+                    if (s[j] == '(') d++;
+                    else if (s[j] == ')' && --d == 0) break;
+                j++;
+                method.clear();
+                continue;
+            }
+            method.clear();
+            if (j < s.size() && s[j] == '.') j++;
+            else if (s.compare(j, 2, "->") == 0) j += 2;
+            else if (j < s.size() && s[j] == '[') {
+                for (int d = 0; j < s.size(); j++)
+                    if (s[j] == '[') d++;
+                    else if (s[j] == ']' && --d == 0) break;
+                j++;
+                continue;
+            } else break;
+            while (j < s.size() && s[j] == ' ') j++;
+            const size_t m = j;
+            while (j < s.size() && word(s[j])) j++;
+            method = s.substr(m, j - m);
+        }
+        const std::string r = s.substr(j, 3);
+        if (r.starts_with("++") || r.starts_with("--") || r.starts_with("<<=") || r.starts_with(">>=")) return true;
+        if (r.size() >= 2 && r[0] == '=' && r[1] != '=') return true;
+        if (r.size() >= 2 && r[1] == '=' && std::string("+-*/%&|^").find(r[0]) != std::string::npos) return true;
+    }
+    return false;
+}
+
 bool isReference(const Type& t) { return t.k == TK::Other && !t.c.empty() && t.c.back() == '&'; }
 
 // `std::vector<int*>`, `std::vector<std::function<void()>>`, `std::map<int, std::string_view>`: what they are given
@@ -158,7 +231,10 @@ bool keepsPointers(const Type& t) {
 // Their result is memory of the library's own, never what they were given.
 bool givesItsOwn(const std::string& n) {
     return n == "localtime" || n == "gmtime" || n == "localtime64" || n == "_localtime64" || n == "_gmtime64" ||
-           n == "getenv" || n == "strerror" || n == "setlocale";
+           n == "getenv" || n == "strerror" || n == "setlocale" ||
+           // Windows handles and views: a path or handle goes in, an OS object comes out
+           n == "CreateFileA" || n == "CreateFileW" || n == "CreateFileMappingA" || n == "CreateFileMappingW" ||
+           n == "MapViewOfFile";
 }
 
 bool neverReturns(const std::string& n) {

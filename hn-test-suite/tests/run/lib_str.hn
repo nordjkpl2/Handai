@@ -1,0 +1,22 @@
+// not-in-c: str_ends str_starts
+using <std>
+using <str>
+
+int main() {
+    u8[] s = str_of("  a,,b,ção  ")
+    u8[] t = str_trim(s)
+    print("{} {} {}\n", t.len, str_find(t, str_of(",b")), str_find(t, str_of("zz")))
+    struct str_split sp = {t, ','}
+    while (!sp.done) {
+        u8[] p = str_next(&sp)
+        print("[{}]", (int)p.len)
+    }
+    print("\n{} {} {}\n", utf8_count(t), utf8_valid(t), utf8_valid(str_of("\xC3(")))
+    u8 b[16]
+    usize n = str_append(b, 0, str_of("hi "))
+    n = utf8_put(b, n, 0x1F600)
+    u8 c[32]
+    print("{} {}\n", (int)n, str_cstr(c, b[0:n]))
+    usize i = 3
+    print("{} {} {}\n", utf8_next(b[0:n], &i), (int)i, str_eq(str_of("ab"), str_of("ab")))
+}

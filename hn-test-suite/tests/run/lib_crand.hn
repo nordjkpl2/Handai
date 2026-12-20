@@ -1,0 +1,14 @@
+using <std>
+using <crand>
+
+int main() {
+    u8 a[64]
+    u8 b[64]
+    for (int i = 0; i < 64; i++) { a[i] = 0; b[i] = 0 }
+    int ra = crand_fill(a)
+    int rb = crand_fill(b[0:32])
+    int same = 1, zero = 1, tail = 1
+    for (int i = 0; i < 32; i++) { if (a[i] != b[i]) same = 0; if (a[i]) zero = 0 }
+    for (int i = 32; i < 64; i++) if (b[i]) tail = 0  // nothing written past the slice
+    print("{} {} {} {} {} {}\n", ra, rb, same, zero, tail, crand_u64() != crand_u64())
+}

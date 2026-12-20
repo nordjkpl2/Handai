@@ -25,7 +25,7 @@
 // Sleeping, and leaving without the usual flush at exit.
 #pragma hn waits print calls="sleep usleep nanosleep thrd_sleep pause _exit _Exit quick_exit"
 // Windows names, and any call that is given stdin or stderr.
-#pragma hn waits print calls="Sleep getch _getch _popen" args="stdin stderr"
+#pragma hn waits print calls="Sleep sleep_ms getch _getch _popen" args="stdin stderr"
 
 // write: goes straight to the OS. `keeps-c` leaves POSIX `write(fd, buf, n)` of <unistd.h> as it is.
 #pragma hn format write support="std/write.h" text=hn_write values=hn_writef keeps-c

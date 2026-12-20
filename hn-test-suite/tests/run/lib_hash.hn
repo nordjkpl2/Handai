@@ -1,0 +1,11 @@
+// not-in-c: hash_str
+using <std>
+using <hash>
+
+int main() {
+    const char* s = "the quick brown fox jumps over the lazy dog, again and again and again"
+    int differ = 1
+    for (usize n = 0; n < 70; n++)  // every length path: 0, 1-3, 4-16, 17-47, 48+
+        if (hash_bytes(s, n, 0) == hash_bytes(s, n + 1, 0) || hash_bytes(s, n, 0) == hash_bytes(s, n, 1)) differ = 0
+    print("{} {} {}\n", differ, hash_bytes(s, 70, 7) == hash_bytes(s, 70, 7), hash_u64(1) != hash_u64(2))
+}

@@ -1,0 +1,11 @@
+// expect-error: two threads share 'v' by reference and one of them changes it
+#include <thread>
+#include <vector>
+int main() {
+    std::vector<int> v
+    std::thread a([&] { v.push_back(1); })
+    std::thread b([&] { v.push_back(2); })
+    a.join()
+    b.join()
+    return (int)v.size()
+}

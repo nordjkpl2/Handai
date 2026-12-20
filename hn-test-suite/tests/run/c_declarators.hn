@@ -1,0 +1,17 @@
+// valid C that hn read wrong: a struct's declarator on the next line, a local hiding a typedef, `T (b)`
+#include <stdio.h>
+typedef int T;
+struct S { int a; }
+  gs = { 4 };
+int main(void) {
+    int r = 1
+    {
+        int T = 3
+        r = (T) - 1 + r  // T is the variable here: 3 - 1 + 1
+    }
+    T x = 5  // and the type again after the block
+    int a = 2
+    T (b) = a
+    printf("%d %d %d %d\n", gs.a, r, x, b)
+    return 0
+}

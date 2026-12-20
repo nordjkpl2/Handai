@@ -1,0 +1,18 @@
+using <std>
+using <mem>
+
+int main() {
+    usize ps = mem_page_size()
+    char* p = (char*)mem_reserve(1 << 30)
+    int ok = p != 0 && mem_commit(p, ps)
+    p[0] = 1; p[ps - 1] = 2
+    ok = ok && p[1] == 0
+    mem_release(p, 1 << 30)
+    void* a = mem_aligned(100, 64)
+    ok = ok && ((usize)a & 63) == 0
+    mem_aligned_free(a)
+    char* q = (char*)mem_pages(ps)
+    q[0] = 3
+    mem_release(q, ps)
+    print("{} {}\n", ok, ps >= 4096)
+}

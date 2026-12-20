@@ -1,3 +1,4 @@
+<img src="hn-kit\vscode-hn\icons\hn.svg" width="80" height="80"/>
 <div align="left">
   <img src="https://img.shields.io/github/contributors/nordjkpl2/Handai?style=flat-square&color=D93636"/>
   <img src="https://img.shields.io/github/commit-activity/m/nordjkpl2/Handai?style=flat-square&color=F5C542"/>
@@ -6,8 +7,6 @@
   <img src=https://img.shields.io/github/issues/nordjkpl2/Handai?style=flat-square/>
   <img src=https://img.shields.io/github/languages/code-size/nordjkpl2/Handai?style=flat-square/>
 </div>
-
-# Como Funciona
 
 Abstração de c/c++ removendo coisas desnecessárias do padrão iso/de linguagem como ;, print só com "", falta de include, enum só com virgula mesmo sendo quebra de linha, código fora de função, %d %i aleatorios (hn usa {} (variavel surge dentro) ), conseguir declarar váriavel sem precisar declarar tipo toda hora como vida = 0, conseguir criar função sem precisar declarar o tipo toda hora, poluição visual incrementando recursos de linguagem high-level
 

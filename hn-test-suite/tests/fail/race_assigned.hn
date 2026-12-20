@@ -1,0 +1,11 @@
+// expect-error: two threads share 'n' by reference and one of them changes it
+#include <thread>
+int main() {
+    int n = 0
+    std::thread a, b
+    a = std::thread([&] { n++; })
+    b = std::thread([&] { n++; })
+    a.join()
+    b.join()
+    return n
+}

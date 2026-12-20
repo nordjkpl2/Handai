@@ -1,0 +1,19 @@
+// s.ptr = p, s.ptr += n, s.ptr++ / --s.ptr move by elements; also through int[]*
+#include <stdio.h>
+int main() {
+    int buf[] = {10, 20, 30, 40, 50, 60}
+    int[] s = buf[:6]
+    s.ptr = buf + 1
+    s.len = 4
+    printf("%d %d\n", s.ptr[0], (int)s.len)
+    s.ptr += 2
+    printf("%d\n", s.ptr[0])
+    int* old = s.ptr++
+    printf("%d %d\n", *old, s.ptr[0])
+    --s.ptr
+    int[]* p = &s
+    p->ptr = buf
+    p->ptr++
+    printf("%d\n", s[0])
+    return 0
+}

@@ -126,6 +126,8 @@ private:
     struct Method { std::string tag; bool isUnion; size_t at; };
     std::vector<Method> methods_;
     int blockDepth_ = 0;
+    std::vector<std::string> hidden_;  // typedef names that a variable of an open block hides (`int T = 3`), innermost last
+    bool hidden(const std::string& n) const { return std::find(hidden_.begin(), hidden_.end(), n) != hidden_.end(); }
     bool deferMethod(const Stmt& s, size_t start);
     void parseMethods(Program& prog);
     void guardNew(Program& prog, const std::vector<size_t>& cond, std::set<size_t>& marked, size_t types, size_t funcs, size_t top);
@@ -251,6 +253,10 @@ private:
             while (at(k).text == "*") k++;
             const size_t g = at(k).k == T::Ident ? pastGroup(k + 1) : 0;
             if (g && at(g).text == "{") return true;
+            // `struct S { .. }\n gs = { 4 };`: as a statement of its own `gs;`, `gs,` or `gs = {` means nothing
+            if (at(k).k == T::Ident && !kKeywords.contains(at(k).text) &&
+                (at(k + 1).text == ";" || at(k + 1).text == "," || (at(k + 1).text == "=" && at(k + 2).text == "{")))
+                return true;
         }
         return !(isP(";") || cur().nl || isP("}") || cur().k == T::Eof);
     }

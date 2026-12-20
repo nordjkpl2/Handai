@@ -1,0 +1,11 @@
+// expect-warning: 'p' may be used after free (line 6)
+#include <stdlib.h>
+int f(int x) {
+    char* p = malloc(10)
+    if (!p) return 1
+    if (x) free(p)
+    x = 0
+    if (!x) { p[0] = 1; free(p) }
+    return 0
+}
+int main() { return f(1) }

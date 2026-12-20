@@ -1,0 +1,11 @@
+// expect-error: 'count' writes 'hits', which every iteration shares
+int hits
+void bump() { hits++ }
+void count(int n) { bump() }
+void f(int *out, int n) {
+    parfor (int i = 0; i < n; i++) {
+        out[i] = i
+        count(i)
+    }
+}
+int main() { return 0 }

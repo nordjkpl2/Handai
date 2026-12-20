@@ -22,6 +22,9 @@ add_custom_command(OUTPUT ${hn_lib_cpp}
 
 add_executable(hn ${hn_sources} ${hn_lib_cpp})
 target_include_directories(hn PRIVATE src)
+# libclang's C API headers only: the library is loaded at run time beside clang (src/module/libclang), never linked.
+target_include_directories(hn SYSTEM PRIVATE third_party)
+target_link_libraries(hn PRIVATE ${CMAKE_DL_LIBS})
 target_compile_definitions(hn PRIVATE HN_VERSION="${PROJECT_VERSION}")  # shown by `hn help`
 target_compile_options(hn PRIVATE -Wall -Wextra -Werror=unreachable-code)
 # Test builds only (cmake -B build-san -DHN_SANITIZE=ON): memory errors and UB in hn stop with file:line. 2-3x slower.

@@ -1,0 +1,10 @@
+// expect-error: changing 'n' while a thread ('a') still sees it by reference
+#include <thread>
+int main() {
+    int n = 0
+    std::thread a([&] { n++; })
+    n = 5
+    a.join()
+    n = 7
+    return n
+}

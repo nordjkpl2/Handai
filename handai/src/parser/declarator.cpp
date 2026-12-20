@@ -47,6 +47,14 @@ Type Parser::sliceSuffix(Type t) {
         s.c = s.elem->c + "[]";
         t = std::move(s);
     }
+    while (t.k == TK::Slice && isP("*")) {  // `u8[]* s`: a pointer to the caller's slice, so a callee can move it
+        p_++;
+        Type q;
+        q.k = TK::Ptr;
+        q.elem = std::make_shared<Type>(std::move(t));
+        q.c = q.elem->c + "*";
+        t = std::move(q);
+    }
     return t;
 }
 
@@ -200,8 +208,13 @@ Type Parser::declarator(const std::vector<std::string>& words, int ptr, std::str
         expectP(")");
         return wrapDims(fnPtrType(base, ps, variadic), dims);
     }
+    // `T (b) = a`: a name in parentheses is the name (`(T)` with T a type stays a parameter list, as in C)
+    const bool grouped = isP("(") && at(1).k == T::Ident && !kKeywords.contains(at(1).text) && !typeStartAt(1) &&
+                         at(2).text == ")" && at(3).text != "(";
+    if (grouped) p_++;
     if (cur().k == T::Ident && !kKeywords.contains(cur().text)) { nameLoc = cur().loc; name = cur().text; p_++; }
     else if (!nameOpt) fail("expected a name");
+    if (grouped) expectP(")");
     return arrays(std::move(base));
 }
 

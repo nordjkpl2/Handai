@@ -1,0 +1,56 @@
+// <time>: now_ns, now_s, unix_ms, cycles, sleep_ms.
+// now_ns/now_s: monotonic clock, for measuring. Windows QueryPerformanceCounter (no syscall on modern
+// CPUs), Linux clock_gettime(CLOCK_MONOTONIC) through the vDSO, macOS clock_gettime_nsec_np. unix_ms: wall clock, ms since 1970.
+// cycles: raw CPU counter (rdtsc on x86, cntvct on ARM), one instruction, not tied to a fixed frequency.
+
+#ifdef _WIN32
+#include <windows.h>
+
+static i64 time__freq  // ticks per second, read once: the OS fixes it at boot
+
+u64 now_ns() {
+    LARGE_INTEGER c
+    if (!time__freq) { LARGE_INTEGER f; QueryPerformanceFrequency(&f); time__freq = f.QuadPart }
+    QueryPerformanceCounter(&c)
+    u64 t = (u64)c.QuadPart, f = (u64)time__freq
+    if (f == 10000000) return t * 100  // the usual Windows 10+ frequency: one multiply, no divide
+    return t / f * 1000000000 + t % f * 1000000000 / f
+}
+
+i64 unix_ms() {
+    FILETIME ft
+    GetSystemTimePreciseAsFileTime(&ft)
+    u64 t = ((u64)ft.dwHighDateTime << 32) | ft.dwLowDateTime  // 100 ns since 1601
+    return (i64)(t / 10000) - 11644473600000
+}
+
+void sleep_ms(u32 ms) { Sleep(ms) }
+#else
+#include <time.h>
+
+#if defined(__APPLE__)
+// macOS (untested): ns already as one u64, no timespec to combine; UPTIME_RAW stops during sleep, like Linux MONOTONIC
+u64 now_ns() { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+#else
+u64 now_ns() {
+    struct timespec ts
+    clock_gettime(CLOCK_MONOTONIC, &ts)
+    return (u64)ts.tv_sec * 1000000000 + (u64)ts.tv_nsec
+}
+#endif
+
+i64 unix_ms() {
+    struct timespec ts
+    clock_gettime(CLOCK_REALTIME, &ts)
+    return (i64)ts.tv_sec * 1000 + ts.tv_nsec / 1000000
+}
+
+void sleep_ms(u32 ms) {
+    struct timespec ts = {ms / 1000, (long)(ms % 1000) * 1000000}
+    while (nanosleep(&ts, &ts) != 0) {}  // resumes after a signal
+}
+#endif
+
+double now_s() { return (double)now_ns() * 1e-9 }
+
+u64 cycles() { return __builtin_readcyclecounter() }

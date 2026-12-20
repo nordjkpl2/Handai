@@ -1,0 +1,15 @@
+// u8[]* : a callee moves the caller's slice; p->len, p->ptr
+#include <stdio.h>
+u8[] head(u8[]* s, usize n) {
+    u8[] h = (*s)[:n]
+    *s = (*s)[n:]
+    return h
+}
+int main() {
+    u8 buf[] = "abcdef"
+    u8[] t = buf[:6]
+    u8[] a = head(&t, 2)
+    u8[]* p = &t
+    printf("%d %d %d %c\n", (int)a.len, (int)t.len, (int)p->len, p->ptr[0])
+    return 0
+}

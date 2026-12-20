@@ -1,0 +1,17 @@
+using <std>
+using <file>
+#include <stdio.h>
+
+int main() {
+    const char* p = "lib_file_tmp.txt"
+    u8 msg[5] = {'h', 'e', 'l', 'l', 'o'}
+    isize w = write_file(p, msg)
+    i64 n = file_size(p)
+    u8 buf[16]
+    isize r = read_file(p, buf)
+    u8[] m = map_file(p)
+    print("{} {} {} {} {} {}\n", w, n, r, buf[4], m.len, m[1])
+    unmap_file(m)
+    remove(p)
+    print("{} {} {}\n", file_exists(p), file_size(p), read_file(p, buf))
+}

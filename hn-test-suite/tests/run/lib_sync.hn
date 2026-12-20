@@ -1,0 +1,36 @@
+using <std>
+using <threads>
+using <sync>
+
+queue q
+mutex m
+long total
+atomic_int popped
+
+void* producer(void* a) {
+    long base = (long)a
+    for (long i = 1; i <= 10000; i++) { long v = base + i; queue_push(&q, &v) }
+    return 0
+}
+
+void* consumer(void* a) {
+    long v
+    while (queue_pop(&q, &v)) {
+        mutex_lock(&m); total += v; mutex_unlock(&m)
+        atomic_fetch_add(&popped, 1)
+    }
+    return 0
+}
+
+int main() {
+    long buf[16]
+    queue_init(&q, buf, 16, sizeof(long))
+    thread p1 = spawn(producer, (void*)0), p2 = spawn(producer, (void*)100000)
+    thread c1 = spawn(consumer, 0), c2 = spawn(consumer, 0)
+    join(p1); join(p2)
+    queue_close(&q)
+    join(c1); join(c2)
+    long x = 7
+    print("{} {} {} {}\n", total, atomic_load(&popped), queue_push(&q, &x), mutex_trylock(&m))
+    return 0
+}

@@ -1,0 +1,134 @@
+// <str>: text as byte slices (u8[]), UTF-8. No allocation: views into the caller's memory, or writes into a
+// buffer the caller gives. Same code on every OS.
+// str_of, str_eq, str_find, str_find_byte, str_starts, str_ends, str_trim, str_split/str_next, str_append, str_cstr,
+// utf8_next, utf8_count, utf8_valid, utf8_put.
+// Search uses memchr for the first byte (SIMD in every libc) and memcmp to confirm.
+#include <string.h>
+
+// view of a C string: one strlen, no copy
+u8[] str_of(const char* s) {
+    u8[] r = {(u8*)s, strlen(s)}
+    return r
+}
+
+int str_eq(u8[] a, u8[] b) { return a.len == b.len && (a.len == 0 || memcmp(a.ptr, b.ptr, a.len) == 0) }
+
+int str_starts(u8[] s, u8[] p) { return s.len >= p.len && (p.len == 0 || memcmp(s.ptr, p.ptr, p.len) == 0) }
+
+int str_ends(u8[] s, u8[] p) { return s.len >= p.len && (p.len == 0 || memcmp(s.ptr + (s.len - p.len), p.ptr, p.len) == 0) }
+
+// index of the first c, or -1
+isize str_find_byte(u8[] s, u8 c) {
+    if (s.len == 0) return -1
+    u8* p = (u8*)memchr(s.ptr, c, s.len)
+    return p ? (isize)(p - s.ptr) : -1
+}
+
+// index of the first `what`, or -1; an empty `what` is found at 0
+isize str_find(u8[] s, u8[] what) {
+    if (what.len == 0) return 0
+    if (what.len > s.len) return -1
+    u8* p = s.ptr
+    u8* last = s.ptr + (s.len - what.len)  // the last place `what` can start
+    while (p <= last) {
+        p = (u8*)memchr(p, what.ptr[0], (usize)(last - p) + 1)
+        if (!p) return -1
+        if (memcmp(p, what.ptr, what.len) == 0) return (isize)(p - s.ptr)
+        p++
+    }
+    return -1
+}
+
+// without ASCII spaces, tabs, \r and \n at both ends
+u8[] str_trim(u8[] s) {
+    usize a = 0, b = s.len
+    while (a < b && (s.ptr[a] == ' ' || (s.ptr[a] >= 9 && s.ptr[a] <= 13))) a++
+    while (b > a && (s.ptr[b - 1] == ' ' || (s.ptr[b - 1] >= 9 && s.ptr[b - 1] <= 13))) b--
+    u8[] r = {s.ptr + a, b - a}
+    return r
+}
+
+// split, no copies: `struct str_split sp = {t, ','}` then `while (!sp.done) { u8[] piece = str_next(&sp) }` gives
+// "a,,b" -> "a" "" "b", and "" -> "". Pieces are views of t.
+struct str_split { u8[] rest; u8 sep; u8 done; }
+
+u8[] str_next(struct str_split* sp) {
+    u8[] r = sp->rest
+    isize i = str_find_byte(r, sp->sep)
+    if (i < 0) {
+        sp->done = 1
+        return r
+    }
+    u8[] before = {r.ptr, (usize)i}
+    u8[] after = {r.ptr + i + 1, r.len - (usize)i - 1}
+    sp->rest = after
+    return before
+}
+
+// copies s to buf[at:] and returns the new length. Stops at the end of buf: compare with at + s.len to see a cut.
+usize str_append(u8[] buf, usize at, u8[] s) {
+    if (at >= buf.len) return at
+    usize n = buf.len - at < s.len ? buf.len - at : s.len
+    if (n) memcpy(buf.ptr + at, s.ptr, n)
+    return at + n
+}
+
+// s as a NUL-terminated C string in buf, for C calls; 0 if buf has no room for s and the NUL
+const char* str_cstr(u8[] buf, u8[] s) {
+    if (s.len >= buf.len) return 0
+    if (s.len) memcpy(buf.ptr, s.ptr, s.len)
+    buf.ptr[s.len] = 0
+    return (const char*)buf.ptr
+}
+
+// decodes the code point at s[*i] and moves *i past it. Bad bytes (overlong, surrogate, past U+10FFFF, cut)
+// give U+FFFD and move one byte. Call only with *i < s.len.
+u32 utf8_next(u8[] s, usize* i) {
+    u8* p = s.ptr + *i
+    usize left = s.len - *i
+    u32 c = p[0]
+    if (c < 0x80) { *i += 1; return c }  // ASCII: one compare
+    if (c >= 0xC2 && c < 0xE0 && left >= 2 && (p[1] & 0xC0) == 0x80) {
+        *i += 2
+        return ((c & 0x1F) << 6) | (p[1] & 0x3F)
+    }
+    if (c >= 0xE0 && c < 0xF0 && left >= 3 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+        u32 r = ((c & 0x0F) << 12) | ((u32)(p[1] & 0x3F) << 6) | (p[2] & 0x3F)
+        if (r >= 0x800 && (r < 0xD800 || r > 0xDFFF)) { *i += 3; return r }
+    }
+    if (c >= 0xF0 && c < 0xF5 && left >= 4 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80 && (p[3] & 0xC0) == 0x80) {
+        u32 r = ((c & 0x07) << 18) | ((u32)(p[1] & 0x3F) << 12) | ((u32)(p[2] & 0x3F) << 6) | (p[3] & 0x3F)
+        if (r >= 0x10000 && r <= 0x10FFFF) { *i += 4; return r }
+    }
+    *i += 1
+    return 0xFFFD
+}
+
+// code points: counts the bytes that don't continue a sequence (valid UTF-8 assumed)
+usize utf8_count(u8[] s) {
+    usize n = 0
+    for (usize i = 0; i < s.len; i++) n += (s.ptr[i] & 0xC0) != 0x80
+    return n
+}
+
+int utf8_valid(u8[] s) {
+    usize i = 0
+    while (i < s.len) {
+        if (s.ptr[i] < 0x80) { i++; continue }
+        usize at = i
+        if (utf8_next(s, &i) == 0xFFFD && i - at == 1) return 0  // bad bytes move one; a real U+FFFD moves three
+    }
+    return 1
+}
+
+// writes cp as UTF-8 at buf[at:] and returns the new length; leaves it as is if cp is invalid or buf is full
+usize utf8_put(u8[] buf, usize at, u32 cp) {
+    usize n = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4
+    if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) || at + n > buf.len) return at
+    u8* p = buf.ptr + at
+    if (n == 1) p[0] = (u8)cp
+    else if (n == 2) { p[0] = (u8)(0xC0 | (cp >> 6)); p[1] = (u8)(0x80 | (cp & 0x3F)) }
+    else if (n == 3) { p[0] = (u8)(0xE0 | (cp >> 12)); p[1] = (u8)(0x80 | ((cp >> 6) & 0x3F)); p[2] = (u8)(0x80 | (cp & 0x3F)) }
+    else { p[0] = (u8)(0xF0 | (cp >> 18)); p[1] = (u8)(0x80 | ((cp >> 12) & 0x3F)); p[2] = (u8)(0x80 | ((cp >> 6) & 0x3F)); p[3] = (u8)(0x80 | (cp & 0x3F)) }
+    return at + n
+}

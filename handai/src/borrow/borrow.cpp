@@ -177,6 +177,11 @@ void Borrow::walkFunction(Func& f, bool report) {
     constVars_.clear();
     lengths_.clear();
     closures_.clear();
+    shared_.clear();
+    spawned_.clear();
+    fresh_.clear();
+    running_.clear();
+    addressed_.clear();
     // recomputed each walk
     Summary& sum = summary();
     sum.frees.assign(f.params.size(), 0);
@@ -200,6 +205,9 @@ void Borrow::walkFunction(Func& f, bool report) {
         report_ = false;
         walkBody(f);
         report_ = report;
+        shared_.clear();  // threads are counted by the walk that reports
+        spawned_.clear();
+        running_.clear();
         sum.freesPath.clear();  // counted per way out: not twice
         sum.exits.assign(f.params.size(), 0);
     }
@@ -240,8 +248,10 @@ void Borrow::walkBody(Func& f) {
     endScope(*f.body);
 }
 
-std::vector<Diag> borrowCheck(Program& prog) {
+std::vector<Diag> borrowCheck(Program& prog, bool strict) {
     std::vector<Diag> found = Borrow(prog).run();
+    if (strict)
+        for (Diag& d : found) d.error = true;  // memory only: the lint below stays warnings
     std::vector<Diag> dead = deadChecks(prog);  // warnings about checks that do nothing
     found.insert(found.end(), dead.begin(), dead.end());
     std::vector<Diag> order = orderChecks(prog);  // arguments whose result depends on gcc vs clang

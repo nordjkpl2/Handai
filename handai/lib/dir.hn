@@ -1,0 +1,156 @@
+// <dir>: dir_make, dir_remove, is_dir, dir_open/dir_next/dir_close, path_join, path_base, path_dir, path_ext.
+// Paths are UTF-8; '/' works as the separator on Windows too, and both '/' and '\' are read there.
+// Listing gives one entry per call with no allocation (FindFirstFileW / opendir), skipping "." and "..".
+// path_* are views of the caller's text, the same on every OS; path_join writes into the caller's buffer.
+
+#ifdef _WIN32
+#include <windows.h>
+
+// shortcut: paths over 1023 UTF-16 units fail, raise the buffer if long paths (\\?\) are needed
+static int dir__wide(const char* path, wchar_t* w, int cap) { return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, w, cap) > 0 }
+
+// 1 if made or already a directory; the parent must exist
+int dir_make(const char* path) {
+    wchar_t w[1024]
+    if (!dir__wide(path, w, 1024)) return 0
+    if (CreateDirectoryW(w, 0)) return 1
+    DWORD a = GetFileAttributesW(w)
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)
+}
+
+// empty directories only
+int dir_remove(const char* path) { wchar_t w[1024]; return dir__wide(path, w, 1024) && RemoveDirectoryW(w) }
+
+int is_dir(const char* path) {
+    wchar_t w[1024]
+    if (!dir__wide(path, w, 1024)) return 0
+    DWORD a = GetFileAttributesW(w)
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)
+}
+
+// name: the entry's UTF-8 name, valid until the next dir_next; is_dir set for each entry
+struct dir_list { HANDLE h; WIN32_FIND_DATAW d; int first; int is_dir; char name[1024]; }
+
+static HANDLE dir__find(const char* path, WIN32_FIND_DATAW* d) {
+    wchar_t w[1030]
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, w, 1024)
+    if (n <= 0) return INVALID_HANDLE_VALUE
+    n--  // without the NUL
+    if (n && w[n - 1] != '/' && w[n - 1] != '\\') w[n++] = '\\'
+    w[n++] = '*'
+    w[n] = 0
+    return FindFirstFileExW(w, FindExInfoBasic, d, FindExSearchNameMatch, 0, FIND_FIRST_EX_LARGE_FETCH)  // Basic: no 8.3 names
+}
+
+int dir_open(struct dir_list* l, const char* path) {
+    l->h = dir__find(path, &l->d)
+    l->first = 1
+    return l->h != INVALID_HANDLE_VALUE
+}
+
+// the next name, or 0 at the end
+const char* dir_next(struct dir_list* l) {
+    if (l->h == INVALID_HANDLE_VALUE) return 0
+    for (;;) {
+        if (!l->first && !FindNextFileW(l->h, &l->d)) return 0
+        l->first = 0
+        wchar_t* f = l->d.cFileName
+        if (f[0] == '.' && (f[1] == 0 || (f[1] == '.' && f[2] == 0))) continue
+        if (!WideCharToMultiByte(CP_UTF8, 0, f, -1, l->name, 1024, 0, 0)) continue
+        l->is_dir = (l->d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0
+        return l->name
+    }
+}
+
+void dir_close(struct dir_list* l) {
+    if (l->h != INVALID_HANDLE_VALUE) FindClose(l->h)
+    l->h = INVALID_HANDLE_VALUE
+}
+
+static int dir__sep(u8 c) { return c == '/' || c == '\\' }
+#else
+#include <dirent.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int dir_make(const char* path) {
+    if (mkdir(path, 0755) == 0) return 1
+    struct stat s
+    return errno == EEXIST && stat(path, &s) == 0 && S_ISDIR(s.st_mode)
+}
+
+int dir_remove(const char* path) { return rmdir(path) == 0 }
+
+int is_dir(const char* path) { struct stat s; return stat(path, &s) == 0 && S_ISDIR(s.st_mode) }
+
+struct dir_list { DIR* h; int fd; int is_dir; const char* name; }
+
+int dir_open(struct dir_list* l, const char* path) {
+    l->h = opendir(path)
+    l->fd = l->h ? dirfd(l->h) : -1
+    return l->h != 0
+}
+
+const char* dir_next(struct dir_list* l) {
+    if (!l->h) return 0
+    for (;;) {
+        struct dirent* e = readdir(l->h)
+        if (!e) return 0
+        const char* f = e->d_name
+        if (f[0] == '.' && (f[1] == 0 || (f[1] == '.' && f[2] == 0))) continue
+        if (e->d_type != DT_UNKNOWN) l->is_dir = e->d_type == DT_DIR  // no stat on ext4, xfs, btrfs, apfs
+        else { struct stat s; l->is_dir = fstatat(l->fd, f, &s, 0) == 0 && S_ISDIR(s.st_mode) }
+        l->name = f
+        return f
+    }
+}
+
+void dir_close(struct dir_list* l) {
+    if (l->h) closedir(l->h)
+    l->h = 0
+}
+
+static int dir__sep(u8 c) { return c == '/' }
+#endif
+
+// a + "/" + b in buf, NUL-terminated (usable as a C path); no "/" added if a is empty or ends in one.
+// Returns the view without the NUL, or an empty view (ptr 0) if buf is too small.
+u8[] path_join(u8[] buf, u8[] a, u8[] b) {
+    usize sep = a.len && !dir__sep(a.ptr[a.len - 1])
+    usize n = a.len + sep + b.len
+    if (n >= buf.len) { u8[] none = {(u8*)0, 0}; return none }
+    if (a.len) __builtin_memcpy(buf.ptr, a.ptr, a.len)
+    if (sep) buf.ptr[a.len] = '/'
+    if (b.len) __builtin_memcpy(buf.ptr + a.len + sep, b.ptr, b.len)
+    buf.ptr[n] = 0
+    u8[] r = {buf.ptr, n}
+    return r
+}
+
+// last part: "a/b.txt" -> "b.txt", "a/b/" -> ""
+u8[] path_base(u8[] p) {
+    usize i = p.len
+    while (i && !dir__sep(p.ptr[i - 1])) i--
+    u8[] r = {p.ptr + i, p.len - i}
+    return r
+}
+
+// everything before the last part, without the separator: "a/b.txt" -> "a", "b.txt" -> "", "/x" -> "/"
+u8[] path_dir(u8[] p) {
+    usize i = p.len
+    while (i && !dir__sep(p.ptr[i - 1])) i--
+    if (i > 1) i--
+    u8[] r = {p.ptr, i}
+    return r
+}
+
+// extension with its dot: "a/b.tar.gz" -> ".gz"; "" for none and for names like ".bashrc"
+u8[] path_ext(u8[] p) {
+    u8[] b = path_base(p)
+    usize i = b.len
+    while (i > 1 && b.ptr[i - 1] != '.') i--
+    if (i <= 1) { u8[] none = {b.ptr + b.len, 0}; return none }
+    u8[] r = {b.ptr + i - 1, b.len - i + 1}
+    return r
+}

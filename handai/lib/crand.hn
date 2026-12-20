@@ -1,0 +1,45 @@
+// <crand>: crand_fill, crand_u64. Cryptographic random from the OS, for keys, tokens, nonces and seeds.
+// One call into the OS per call (on Windows into ProcessPrng, inside the process), no state, thread-safe. Slower
+// than <rng> per number: to draw many numbers that need not be secret, seed an <rng> with crand_u64.
+
+#include <stdlib.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <ntsecapi.h>
+
+// RtlGenRandom, not BCryptGenRandom: both end in ProcessPrng since Windows 10, but this one is in advapi32,
+// which mingw links by default; bcrypt would need -lbcrypt on every program that uses <crand>
+static int crand__os(u8* p, usize n) {
+    while (n) {
+        ULONG k = n > 0x40000000 ? 0x40000000 : (ULONG)n  // its length is a ULONG
+        if (!RtlGenRandom(p, k)) return -1
+        p += k; n -= k
+    }
+    return 0
+}
+#elif defined(__APPLE__)
+static int crand__os(u8* p, usize n) { arc4random_buf(p, n); return 0 }  // cannot fail
+#else
+#include <errno.h>
+#include <sys/random.h>
+
+static int crand__os(u8* p, usize n) {
+    while (n) {
+        ssize_t k = getrandom(p, n, 0)  // blocks only before the kernel pool is first seeded (early boot)
+        if (k < 0) { if (errno == EINTR) continue; return -1 }
+        p += k; n -= (usize)k  // a signal can cut a request over 256 bytes short
+    }
+    return 0
+}
+#endif
+
+// fills buf; 0, or -1 if the OS refused (then buf holds nothing usable)
+int crand_fill(u8[] buf) { return crand__os(buf.ptr, buf.len) }
+
+// one random u64; aborts if the OS refuses, since a quiet fallback would hand out guessable keys
+u64 crand_u64() {
+    u64 x
+    if (crand__os((u8*)&x, sizeof x)) abort()
+    return x
+}

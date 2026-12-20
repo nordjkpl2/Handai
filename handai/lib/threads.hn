@@ -1,7 +1,7 @@
 // <threads>: thread, spawn(fn, arg), join(t), cores().
 // Straight over the OS (_beginthreadex on Windows, pthreads elsewhere), one OS call each.
 // Not std::thread (drags in the C++ runtime) nor <threads.h> (missing on Windows).
-// For loops use parfor instead; this is for long-lived threads. Atomics: just use <stdatomic.h>.
+// For loops use parfor instead; this is for long-lived threads. Atomics, mutex, queues: <sync>.
 // fn is always `void* fn(void*)`; x64/ARM64 have one calling convention so Windows takes it as is.
 
 #ifdef _WIN32

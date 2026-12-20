@@ -7,10 +7,12 @@ StmtP Parser::parseBlock() {
     auto b = mkS(SK::Block, cur().loc);
     expectP("{");
     blockDepth_++;
+    const size_t hides = hidden_.size();
     while (!isP("}")) {
         if (cur().k == T::Eof) fail("missing '}'");
         b->stmts.push_back(parseStmt());
     }
+    hidden_.resize(hides);
     blockDepth_--;
     p_++;
     return b;
@@ -88,11 +90,13 @@ StmtP Parser::parseStmt() {
     }
     const size_t start = p_;
     const int depth = blockDepth_;
+    const size_t hides = hidden_.size();
     try {
         return parseStmtC();
     } catch (const CompileError&) {
         p_ = start;
         blockDepth_ = depth;
+        hidden_.resize(hides);
         pending_.clear();
         loopLabel_.clear();
         return cppRaw(false);

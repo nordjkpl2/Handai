@@ -205,6 +205,22 @@ Origins Borrow::temporary(const Expr& e, const Origins& held) {
     return {{v.get(), false}};
 }
 
+// What a pointer points at: the typedef's target (HANDLE -> void), else the spelling without its last '*'.
+static Type pointee(const Type& t) {
+    if (t.elem) return *t.elem;
+    std::string c = t.c;
+    if (!c.empty() && c.back() == '*') c.pop_back();
+    return typeFromC(c);
+}
+
+// The result of a C call may point into an argument only when both point at the same kind of thing:
+// `strchr(s, c)` (char) and `memchr(p, ..)` (void) do, `FindFirstFileW(path, ..)` (HANDLE = void*, path wchar_t*) not.
+static bool mayPointInto(const Type& ret, const FuncSig* sig, size_t i) {
+    if (!sig || i >= sig->params.size() || !ret.ptrlike() || !sig->params[i].ptrlike()) return true;
+    const Type a = pointee(ret), b = pointee(sig->params[i]);
+    return a.k == b.k || !a.known() || !b.known();
+}
+
 Origins Borrow::cCall(Expr& e) {
     std::string name = cName(e);
     if (name.empty() && !e.target) {  // through a pointer: it may be holding `free`
@@ -229,6 +245,9 @@ Origins Borrow::cCall(Expr& e) {
     Origins r;
     const bool harmless = keepsNothing(name) || name == "realloc";
     const bool macro = !name.empty() && P_.headerMacros.contains(name);
+    const auto& funcs = P_.cheaders.get().funcs;
+    const auto found = name.empty() ? funcs.end() : funcs.find(name);
+    const FuncSig* sig = found == funcs.end() ? nullptr : found->second.get();
     for (size_t i = 1; i < e.kids.size(); i++) {
         Expr& a = *e.kids[i];
         if (name == "offsetof") break;
@@ -240,7 +259,7 @@ Origins Borrow::cCall(Expr& e) {
             if (!lambda) unseen(o);
             escapeHeap(a);
         }
-        if (!lambda) unite(r, o);
+        if (!lambda && mayPointInto(e.type, sig, i - 1)) unite(r, o);
     }
     libraryBounds(e, name);
     if ((name == "memcpy" || name == "memmove" || name == "memset") && e.kids.size() > 1) {

@@ -1,0 +1,35 @@
+// threads that only read, that lock, or that the parent waits for before it changes what they see
+#include <stdio.h>
+#include <thread>
+#include <future>
+#include <mutex>
+#include <vector>
+int main() {
+    std::vector<int> v = {1, 2}
+    size_t x = 0, y = 0
+    std::thread a([&] { x = v.size(); })
+    std::thread b([&] { y = v.size() + (v.empty() ? 0 : 1); })
+    a.join()
+    b.join()
+    int sums[4] = {0, 0, 0, 0}
+    std::vector<std::thread> ts
+    for (int i = 0; i < 4; i++) ts.push_back(std::thread([&sums, i] { sums[i] = i * 2; }))
+    for (auto& t : ts) t.join()
+    sums[0] = 1
+    int n = 0
+    for (int k = 0; k < 2; k++) {
+        std::thread c([&] { n++; })
+        c.join()
+    }
+    n = n + 10
+    std::mutex m
+    int locked = 0
+    std::thread d([&] { std::lock_guard<std::mutex> g(m); locked++; })
+    std::thread e([&] { std::lock_guard<std::mutex> g(m); locked++; })
+    d.join()
+    e.join()
+    auto f = std::async(std::launch::async, [&] { n++; })
+    f.get()
+    n = n * 2
+    printf("%zu %zu %d %d %d %d\n", x, y, sums[0], sums[3], n, locked)
+}

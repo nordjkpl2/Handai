@@ -1,0 +1,33 @@
+using <std>
+using <file>
+
+int main() {
+    const char* text = "um\r\ndois\n\ntr\xC3\xAAs sem fim"
+    u8[] t = {(u8*)text, __builtin_strlen(text)}
+    write_file("lib_lines_in.txt", t)
+    u8 small[4]
+    u8 big[64]
+    struct line_reader r
+    for (int k = 0; k < 2; k++) {
+        line_open(&r, "lib_lines_in.txt", k ? big[0:64] : small[0:4])
+        for (;;) {
+            u8[] l = line_next(&r)
+            if (r.done) break
+            print("[{}{}]", (int)l.len, r.cut ? "+" : "")
+        }
+        line_close(&r)
+        print("\n")
+    }
+    isize f = file_create("lib_lines_out.txt", 0)
+    u8 m[3] = {'a', 'b', '\n'}
+    file_write(f, m)
+    file_close(f)
+    f = file_create("lib_lines_out.txt", 1)
+    file_write(f, m)
+    file_close(f)
+    i64 size = file_size("lib_lines_out.txt")
+    int moved = file_rename("lib_lines_out.txt", "lib_lines_o2.txt")
+    print("{} {} {}\n", size, moved, file_delete("lib_lines_o2.txt"))
+    int gone = file_exists("lib_lines_o2.txt")
+    print("{} {} {}\n", gone, line_open(&r, "nope", big), file_delete("lib_lines_in.txt"))
+}

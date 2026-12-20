@@ -1,0 +1,13 @@
+// threads that share by reference only what is atomic or only read
+#include <stdio.h>
+#include <thread>
+#include <atomic>
+int main() {
+    std::atomic<int> n = 0
+    int base = 40
+    std::thread a([&] { n += base; })
+    std::thread b([&] { n += 2; })
+    a.join()
+    b.join()
+    printf("%d\n", n.load())
+}

@@ -1,0 +1,140 @@
+// <os>: arg_count, arg_get, env_get, env_set. Everything in UTF-8 on every OS.
+// main(argc, argv) still works as in C, but on Windows its argv and getenv use the local code page (é, 日本 are
+// lost): these read the UTF-16 originals and convert. Linux and macOS are UTF-8 already.
+// Args are read once, on the first call (one block, kept until exit).
+
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#include <stdlib.h>
+
+static int os__argc = -1
+static char** os__argv
+
+// one block: the pointer table, then the UTF-8 strings
+static void os__args() {
+    int n = 0
+    wchar_t** w = CommandLineToArgvW(GetCommandLineW(), &n)  // shell32: mingw links it by default, MSVC needs shell32.lib
+    if (!w) { os__argc = 0; return }
+    usize bytes = (usize)(n + 1) * sizeof(char*)
+    for (int i = 0; i < n; i++) bytes += (usize)WideCharToMultiByte(CP_UTF8, 0, w[i], -1, 0, 0, 0, 0)
+    char** v = (char**)malloc(bytes)
+    if (!v) { LocalFree(w); os__argc = 0; return }
+    char* p = (char*)(v + n + 1)
+    char* end = (char*)v + bytes
+    for (int i = 0; i < n; i++) {
+        v[i] = p
+        p += WideCharToMultiByte(CP_UTF8, 0, w[i], -1, p, (int)(end - p), 0, 0)
+    }
+    v[n] = 0
+    LocalFree(w)
+    os__argv = v
+    os__argc = n
+}
+
+// shortcut: the first call is not thread-safe, call it once from main before starting threads
+int arg_count() {
+    if (os__argc < 0) os__args()
+    return os__argc
+}
+
+// arg i (0 is the program), or 0 past the end
+const char* arg_get(int i) { return i >= 0 && i < arg_count() ? os__argv[i] : 0 }
+
+// the value in buf, NUL-terminated; returns its length in bytes, or -1 if unset. If the length is >= buf.len
+// nothing usable is in buf: call again with at least length + 1 bytes.
+isize env_get(const char* name, u8[] buf) {
+    wchar_t wn[256]
+    wchar_t small[2048]
+    if (!MultiByteToWideChar(CP_UTF8, 0, name, -1, wn, 256)) return -1
+    wchar_t* v = small
+    SetLastError(0)  // an empty value also returns 0: only the error tells them apart
+    DWORD n = GetEnvironmentVariableW(wn, small, 2048)
+    if (n == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND) return -1
+    if (n >= 2048) {  // too long for the stack (long PATHs): n is the size it needs
+        v = (wchar_t*)malloc((usize)n * sizeof(wchar_t))
+        if (!v) return -1
+        n = GetEnvironmentVariableW(wn, v, n)
+    }
+    int need = n ? WideCharToMultiByte(CP_UTF8, 0, v, (int)n, 0, 0, 0, 0) : 0
+    if ((usize)need < buf.len) {
+        if (n) WideCharToMultiByte(CP_UTF8, 0, v, (int)n, (char*)buf.ptr, need, 0, 0)
+        buf.ptr[need] = 0
+    }
+    if (v != small) free(v)
+    return need
+}
+
+// value 0 removes it. The CRT's getenv does not see the change; env_get and child processes do.
+int env_set(const char* name, const char* value) {
+    wchar_t wn[256]
+    if (!MultiByteToWideChar(CP_UTF8, 0, name, -1, wn, 256)) return 0
+    if (!value) return SetEnvironmentVariableW(wn, 0) != 0
+    int n = MultiByteToWideChar(CP_UTF8, 0, value, -1, 0, 0)
+    if (n <= 0) return 0
+    wchar_t* wv = (wchar_t*)malloc((usize)n * sizeof(wchar_t))
+    if (!wv) return 0
+    MultiByteToWideChar(CP_UTF8, 0, value, -1, wv, n)
+    int ok = SetEnvironmentVariableW(wn, wv) != 0
+    free(wv)
+    return ok
+}
+#else
+#include <stdlib.h>
+
+#if defined(__APPLE__)
+// macOS (untested): the C runtime keeps main's argc/argv
+#include <crt_externs.h>
+int arg_count() { return *_NSGetArgc() }
+const char* arg_get(int i) { return i >= 0 && i < *_NSGetArgc() ? (*_NSGetArgv())[i] : 0 }
+#else
+#include <fcntl.h>
+#include <unistd.h>
+
+static int os__argc = -1
+static char** os__argv
+
+// Linux keeps no public argv: /proc/self/cmdline has the args, each ended by a NUL (glibc and musl alike)
+static void os__args() {
+    os__argc = 0
+    int fd = open("/proc/self/cmdline", O_RDONLY)
+    if (fd < 0) return
+    usize cap = 4096, len = 0
+    char* buf = (char*)malloc(cap)
+    isize got
+    while (buf && (got = read(fd, buf + len, cap - len)) > 0) {
+        len += (usize)got
+        if (len == cap) { cap *= 2; char* nb = (char*)realloc(buf, cap); if (!nb) { free(buf); buf = 0 } else buf = nb }
+    }
+    close(fd)
+    if (!buf) return
+    int n = 0
+    for (usize i = 0; i < len; i++) n += buf[i] == 0
+    char** v = (char**)malloc((usize)(n + 1) * sizeof(char*))
+    if (!v) { free(buf); return }
+    char* p = buf
+    for (int i = 0; i < n; i++) { v[i] = p; p += __builtin_strlen(p) + 1 }
+    v[n] = 0
+    os__argv = v
+    os__argc = n
+}
+
+// shortcut: the first call is not thread-safe, call it once from main before starting threads
+int arg_count() {
+    if (os__argc < 0) os__args()
+    return os__argc
+}
+
+const char* arg_get(int i) { return i >= 0 && i < arg_count() ? os__argv[i] : 0 }
+#endif
+
+isize env_get(const char* name, u8[] buf) {
+    const char* v = getenv(name)
+    if (!v) return -1
+    usize n = __builtin_strlen(v)
+    if (n < buf.len) __builtin_memcpy(buf.ptr, v, n + 1)
+    return (isize)n
+}
+
+int env_set(const char* name, const char* value) { return (value ? setenv(name, value, 1) : unsetenv(name)) == 0 }
+#endif
