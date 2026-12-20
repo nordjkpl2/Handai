@@ -97,6 +97,12 @@ ExprP Parser::parseUnary() {
         p_++;
         return e;
     }
+    if (isId("__real__") || isId("__imag__")) {  // GNU: the parts of a complex number, an lvalue
+        auto e = mk(EK::Unary, loc, cur().text + " ");
+        p_++;
+        e->kids.push_back(parseUnary());
+        return e;
+    }
     if (cur().k == T::Punct) {
         const std::string& o = cur().text;
         if (o == "-" || o == "+" || o == "!" || o == "~" || o == "*" || o == "&" || o == "++" || o == "--") {
@@ -259,7 +265,8 @@ ExprP Parser::parseInitList() {
             comma = false;
             continue;
         }
-        if (isP(".") || isP("[")) l->kids.push_back(designated());
+        if (isP(".") || isP("[") || (cur().k == T::Ident && at(1).k == T::Punct && at(1).text == ":"))
+            l->kids.push_back(designated());
         else l->kids.push_back(isP("{") ? parseInitList() : parseAssign());
         comma = acceptP(",");
         if (!comma && cur().k != T::Directive) break;
@@ -278,13 +285,18 @@ ExprP Parser::initDirective(bool commaBefore) {
     return d;
 }
 
-// `.x = v`, `[i] = v`, and chains `[i].x = v` (the value of a link is the next link)
+// `.x = v`, `x: v`, `[i] = v`, and chains `[i].x = v` (the value of a link is the next link)
 
 ExprP Parser::designated() {
     auto d = mk(EK::Designated, cur().loc, "designated");
     ExprP idx, hi;
     if (acceptP(".")) d->member = expectIdent("a field name");
-    else {
+    else if (cur().k == T::Ident) {  // GNU old style `x: v`, emitted as `.x = v`
+        d->member = cur().text;
+        p_ += 2;
+        d->kids.push_back(isP("{") ? parseInitList() : parseAssign());
+        return d;
+    } else {
         expectP("[");
         idx = parseTernary();
         if (acceptP("...")) hi = parseTernary();  // GNU `[a ... b] =`
@@ -395,6 +407,13 @@ bool Parser::typeArg(bool callTakesTypes) const {
 ExprP Parser::typeArgExpr() {
     auto e = mk(EK::TypeArg, cur().loc, "type");
     e->ctype = parseType();
+    if (e->ctype.k == TK::Slice) {  // C meaning here: `__builtin_types_compatible_p(int[5], int[])`, an incomplete array
+        Type a;
+        a.k = TK::Array;
+        a.elem = e->ctype.elem;
+        a.c = e->ctype.c;
+        e->ctype = std::move(a);
+    }
     return e;
 }
 

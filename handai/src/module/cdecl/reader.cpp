@@ -194,7 +194,7 @@ private:
                 p_++;
                 continue;
             }
-            if (w == "__int128" || w == "_Complex" || w == "_Float16" || w == "__float128" || w == "_Float128" ||
+            if (w == "__int128" || w == "_Complex" || w == "__complex__" || w == "_Float16" || w == "__float128" || w == "_Float128" ||
                 w == "__fp16" || w == "__builtin_va_list" || w == "__bf16" || w == "__mfloat8") {
                 named.t = {TK::Other, w};
                 any = true;

@@ -43,6 +43,7 @@ Type Sema::exprImpl(Expr& e, bool allowDecl) {
             Type t = expr(*e.kids[0]);
             const std::string& op = e.text;
             if (op == "!") return typeOfKind(TK::Int);
+            if (op == "__real__ " || op == "__imag__ ") return {};  // complex numbers: only C knows them
             if (op == "&") {
                 const Expr& k0 = *e.kids[0];
                 if (k0.k == EK::Ident && k0.var && k0.var->isConstexpr && t.k == TK::Int)

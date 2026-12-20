@@ -19,32 +19,44 @@ std::string Emitter::run(const std::string& src) {
         if (f.body && !f.fromHeader) defined_.insert(f.name);
     for (auto& f : P_.funcs) library_ |= f.exportC;
     // render body first: it decides which support code the header needs
-    for (auto& t : P_.types) { macros(t->macros); stmt(*t); }  // types first: prototypes and globals may use them
-    if (!P_.types.empty()) o_ << "\n";
-    const std::string types = o_.str();
-    o_.str("");
-    for (auto& f : P_.funcs) {  // forward declarations: definition order is free
-        if (f.fromHeader || (f.unprototyped && defined_.count(f.name))) continue;  // `int f();` before f itself
-        macros(f.macros);
-        o_ << f.guard << proto(f) << f.attrs << ";\n" << f.endif;
+    // Each part (Program::segs) in order: its directives, then its types, prototypes, globals. Part 0's
+    // directives go to the header; an `#include` in the middle of the file thus stays after the items before it.
+    std::vector<std::string> types(P_.segs), declarations(P_.segs);
+    for (int seg = 0; seg < P_.segs; seg++) {
+        if (seg > 0) directives(seg);
+        for (auto& t : P_.types) {  // types first: prototypes and globals may use them
+            if (t->seg != seg) continue;
+            macros(t->macros);
+            stmt(*t);
+        }
+        o_ << "\n";
+        types[seg] = o_.str();
+        o_.str("");
+        for (auto& f : P_.funcs) {  // forward declarations: definition order is free
+            if (f.seg != seg || f.fromHeader || (f.unprototyped && defined_.count(f.name))) continue;  // `int f();` before f itself
+            macros(f.macros);
+            o_ << f.guard << proto(f) << f.attrs << ";\n" << f.endif;
+        }
+        o_ << "\n";
+        atFileScope_ = true;
+        for (auto& g : P_.globals) {
+            if (g->seg != seg) continue;
+            macros(g->macros);
+            stmt(*g);
+            if (g->k == SK::Decl && g->e && g->e->k == EK::Int && g->guard.empty() &&
+                (g->isConst || g->isConstexpr))
+                constInts_[g->name] = g->e->text;
+        }
+        atFileScope_ = false;
+        o_ << "\n";
+        for (auto& r : P_.rawFuncs) {  // after the globals they may use, before the functions that call them
+            if (r->seg != seg) continue;
+            macros(r->macros);
+            o_ << r->guard << r->name << "\n" << r->endif;
+        }
+        declarations[seg] = o_.str();
+        o_.str("");
     }
-    o_ << "\n";
-    atFileScope_ = true;
-    for (auto& g : P_.globals) {
-        macros(g->macros);
-        stmt(*g);
-        if (g->k == SK::Decl && g->e && g->e->k == EK::Int && g->guard.empty() &&
-            (g->isConst || g->isConstexpr))
-            constInts_[g->name] = g->e->text;
-    }
-    atFileScope_ = false;
-    if (!P_.globals.empty()) o_ << "\n";
-    for (auto& r : P_.rawFuncs) {  // after the globals they may use, before the functions that call them
-        macros(r->macros);
-        o_ << r->guard << r->name << "\n" << r->endif;
-    }
-    const std::string declarations = o_.str();
-    o_.str("");
     for (auto& f : P_.funcs) {
         if (!f.body || f.fromHeader) continue;
         fn_ = &f;
@@ -69,7 +81,7 @@ std::string Emitter::run(const std::string& src) {
         const std::string w = squeeze(d.text);
         if (w.rfind("#if", 0) == 0) depth++;
         else if (w.rfind("#endif", 0) == 0) depth--;
-        else if (!depth && (w.rfind("#define _", 0) == 0 || w.rfind("#define NOMINMAX", 0) == 0 ||
+        else if (!depth && !d.seg && (w.rfind("#define _", 0) == 0 || w.rfind("#define NOMINMAX", 0) == 0 ||
                             w.rfind("#define WIN32_LEAN_AND_MEAN", 0) == 0)) {
             h << d.text << "\n";
             hoisted.insert(&d);
@@ -92,12 +104,24 @@ std::string Emitter::run(const std::string& src) {
     if (P_.usesPar) h << featureSupport("par", {1, 1});
     if (P_.usesArena) h << featureSupport("arena", {1, 1});
     for (auto& d : P_.directives) {
-        if (hoisted.count(&d)) continue;
+        if (d.seg || hoisted.count(&d)) continue;
         if (P_.linksC && P_.plainIncludes.count(d.text)) h << "extern \"C\" {\n" << d.text << "\n}\n";
         else h << d.text << "\n";
     }
+    for (const std::string& i : bodyIncludes_) h << i << "\n";
     h << "\n";
-    return h.str() + types + helpers_ + declarations + sortCode_ + parCode_ + o_.str();
+    std::string out = h.str() + types[0] + helpers_ + declarations[0];  // helpers may use part 0's types
+    for (int seg = 1; seg < P_.segs; seg++) out += types[seg] + declarations[seg];
+    return out + sortCode_ + parCode_ + o_.str();
+}
+
+// the directives of one part (Program::segs) where that part starts
+void Emitter::directives(int seg) {
+    for (auto& d : P_.directives) {
+        if (d.seg != seg) continue;
+        if (P_.linksC && P_.plainIncludes.count(d.text)) o_ << "extern \"C\" {\n" << d.text << "\n}\n";
+        else o_ << d.text << "\n";
+    }
 }
 
 // restore changing macros to their state at the next item

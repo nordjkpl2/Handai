@@ -12,6 +12,7 @@ bool Parser::typeStartAt(size_t k) const {
     if (kTypeWords.count(x.text) || kQualWords.count(x.text)) return true;
     if (ownedAt(k)) return true;
     if ((kTypeofWords.count(x.text) || x.text == "_BitInt") && at(k + 1).text == "(") return true;
+    if (macroTypeAt(k)) return true;
     if (x.text == "thread_local") return at(k + 1).k == T::Ident && typeStartAt(k + 1);
     if (isQualMacro(x.text)) return at(k + 1).k == T::Ident && !at(k + 1).nl;
     if (x.text == "auto" || x.text == "constexpr") {  // `auto x = ..`, `constexpr int n = ..`
@@ -74,7 +75,7 @@ void Parser::headerType(const std::string& name) {
 // `unsigned`, `long long`: alone they are no declaration, so a type word on the next line continues them
 static bool onlySizeWords(const std::vector<std::string>& ws) {
     for (const std::string& w : ws)
-        if (w != "unsigned" && w != "signed" && w != "long" && w != "short") return false;
+        if (w != "unsigned" && w != "signed" && w != "long" && w != "short" && w != "_Complex" && w != "__complex__") return false;
     return !ws.empty();
 }
 
@@ -94,6 +95,7 @@ std::vector<std::string> Parser::typeWords() {
             continue;
         }
         if (!base && kTypeofWords.count(w) && at(1).text == "(") { words.push_back(typeofWord()); base = true; continue; }
+        if (!base && macroTypeAt(0)) { words.push_back(macroTypeWord()); base = true; continue; }
         if (kQualWords.count(w)) { words.push_back(w); p_++; continue; }
         if (isQualMacro(w) && at(1).k == T::Ident && !at(1).nl) { words.push_back(w); p_++; continue; }
         // `int WINAPI WinMain(`, `void CALLBACK cb(`: a calling convention from a header
@@ -114,6 +116,13 @@ std::vector<std::string> Parser::typeWords() {
             continue;
         }
         if (kTypeWords.count(w)) { words.push_back(w); p_++; base = true; continue; }
+        // `unsigned __INT16_TYPE__` (GCC macro for a plain C type): the same as `__UINT16_TYPE__`
+        if (words.size() == 1 && (words[0] == "unsigned" || words[0] == "signed") && w.rfind("__INT", 0) == 0 &&
+            typeStartAt(0)) {
+            words[0] = words[0] == "unsigned" ? "__U" + w.substr(2) : w;
+            p_++;
+            continue;
+        }
         if (!base && ownedAt(0)) { words.push_back(ownedWord()); base = true; continue; }
         if (!base && typeStartAt(0)) { words.push_back(w); p_++; base = true; continue; }
         if (!base && unknownTypeAhead()) {
@@ -154,6 +163,41 @@ std::string Parser::typeofWord() {
         t.of = std::shared_ptr<Expr>(std::move(e));
     }
     expectP(")");
+    std::string key = "typeof#" + std::to_string(typeofs_.size());
+    typeofs_[key] = std::move(t);
+    return key;
+}
+
+// `vector(8, short)`: a function-like macro whose body starts with a type. Kept as written, an opaque type.
+
+bool Parser::macroTypeAt(size_t k) const {
+    const Token& x = at(k);
+    if (x.k != T::Ident || at(k + 1).text != "(" || !defs_.count(x.text)) return false;
+    std::string call = x.text;  // the call as written, expanded with its arguments
+    for (size_t i = k + 1, deep = 0; at(i).k != T::Eof; i++) {
+        call += " " + at(i).text;
+        if (at(i).text == "(") deep++;
+        else if (at(i).text == ")" && --deep == 0) break;
+    }
+    std::set<std::string> active;
+    std::string first = expand(call, active, 0);
+    first = first.substr(0, first.find(' '));
+    if (first == x.text) return false;  // object-like, or not called
+    return kTypeWords.count(first) || kQualWords.count(first) || first == "struct" || first == "union" ||
+           first == "enum" || isKnownTypedef(first);
+}
+
+std::string Parser::macroTypeWord() {
+    std::string text = cur().text;
+    p_++;
+    for (int deep = 0;; p_++) {
+        if (cur().k == T::Eof) fail("missing ')'");
+        text += (text.back() == '(' || cur().text == ")" || cur().text == "," ? "" : " ") + cur().text;
+        if (cur().text == "(") deep++;
+        else if (cur().text == ")" && --deep == 0) { p_++; break; }
+    }
+    Type t{TK::Other, text};
+    t.spelled = true;
     std::string key = "typeof#" + std::to_string(typeofs_.size());
     typeofs_[key] = std::move(t);
     return key;

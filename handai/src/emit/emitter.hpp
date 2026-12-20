@@ -39,6 +39,7 @@ private:
     int guards_ = 0;                                // C++: scope guards written so far, for their names
     std::map<std::string, std::string> own_;        // element type -> its `hn_own_N` function
     std::string helpers_;
+    std::set<std::string> bodyIncludes_;  // `#include <x.h>` written in a function: emitted at the top
     std::map<std::string, std::string> sorts_;  // element type and order -> the function that sorts it
     std::string sortCode_;                      // those functions: after the globals, before the bodies
     std::string parCode_;                       // the function of each `parfor` body and the struct it receives (parfor.cpp)
@@ -52,6 +53,7 @@ private:
     void pad() { for (int i = 0; i < ind_; i++) o_ << "    "; }
     void macros(const std::shared_ptr<const MacroState>& want);
     void line(Loc l);
+    void directives(int seg);
     void drops(const std::vector<VarInfo*>& vs);
     std::string release(const VarInfo& v, const std::string& value) const;
     // C++: a throw leaves a block without passing its exits, so releases and `defer` are scope guards there.

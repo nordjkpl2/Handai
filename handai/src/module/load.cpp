@@ -325,6 +325,7 @@ Program load(const std::string& root, const std::string& source, std::vector<std
         }
         names.add(p, (int)id, files);
         append(all.directives, p.directives);
+        all.segs = std::max(all.segs, p.segs);  // shortcut: parts share segment numbers; fine while only one file has a mid-file #include
         append(all.types, p.types);
         append(all.globals, p.globals);
         append(all.headerItems, p.headerItems);

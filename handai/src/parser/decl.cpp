@@ -96,7 +96,12 @@ StmtP Parser::parseTypedef() {
         s->attrs = trailingAttrs();
         std::string all = s->attrs;  // the attribute may also stand before the name, among the type words
         for (const std::string& w : words) all += " " + w;
-        if (all.find("vector_size") != std::string::npos || all.find("ext_vector_type") != std::string::npos) {
+        std::set<std::string> active;  // a macro type, `vector(8, short)`, says what it is once expanded
+        for (const std::string& w : words)
+            if (w.rfind("typeof#", 0) == 0) all += " " + expand(typeofs_[w].c, active, 0);
+        // vectors, and aliases of a type only C understands (`typedef unsigned __int128 u128`)
+        if (all.find("vector_size") != std::string::npos || all.find("ext_vector_type") != std::string::npos ||
+            arithOpaque(ty)) {
             declareArithType(s->name);
             declareType(s->name, TK::Other, s->name, false);
         } else {

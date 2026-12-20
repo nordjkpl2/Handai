@@ -173,6 +173,7 @@ PERF: one function per type and order, comparator inlined, in place, no allocati
   - **Each file imports what it calls.** For `<std>` a missing `using` only warns and is added (`lib/core/auto.hn`; `#pragma hn` names `print`, `write`, `sort`...). Your own name wins
   - Packages are hn source in `lib/` compiled with your program. PERF: only used parts copied, inlined like your code
   - Extension = language: `<stdio.h>` C, `<foo.hpp>` C++, `<std.hn>` hn. Without it, `using` = hn, `#include` = C/C++
+  - Where an `#include` lands in the C: `"x"` (project file) stays where it is written, after the code above it; `<x>` (system header, declarations only) goes to the top, also from inside a function (`#include <stdio.h>` before a `printf` works). PERF: zero, compile time only
   - **Quotes = project file**, next to the caller: `using<std>"teste.hn"` (also `"teste"`, `"sub/teste.hn"`). Name one file to `hn`; each read once; mutual use allowed
   - One namespace except `static` functions/globals (file-private). Top-level code only in the built file. PERF: one C file, cross-file calls inline
 - **Inference:** `x = 5` is exactly `int x = 5`; declares if new in any enclosing scope, else assigns. `x = "a"` later = error. `5` int, `2.5` double, `2.5f` float, `5LL` long long. Unused variable = warning. `const x = 5` immutable

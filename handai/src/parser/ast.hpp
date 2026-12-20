@@ -173,6 +173,7 @@ struct Stmt {
     VarInfo* var = nullptr;    // Decl
     std::vector<const VarInfo*> copied;  // Directive: the variables named by C++ copied as written
     std::string guard, endif;  // file level, inside #if: the directive lines that wrap this item
+    int seg = 0;               // file level: the part of the file it is in (Program::segs)
     // Values freed by the borrow stage: before a jump, after the statement, at the end of each `if` branch,
     // and at the end of a block.
     std::vector<VarInfo*> dropBefore, dropAfter, dropThen, dropElse, dropEnd;
@@ -210,13 +211,14 @@ struct Func {
     std::string owner, method;  // a struct method: "struct P" and its name; `this` is the first parameter
     std::string package;        // from a library: only files with `using <package>` may call it
     std::shared_ptr<const MacroState> macros;  // as in Stmt
+    int seg = 0;                               // as in Stmt
     std::vector<VarInfo*> dropStart;  // `take` parameters that are never used
     std::vector<VarInfo*> owns;       // `take` parameters: this function releases them
     StmtP body;  // null = declaration only
     Loc loc;
 };
 
-struct Directive { std::string text; Loc loc; };
+struct Directive { std::string text; Loc loc; int seg = 0; };  // seg: see Program::segs
 
 // Enum with data: `enum Pay { Cash, Card(unsigned short last4) }`. The parser lowers it to a tagged union plus
 // one constructor per variant; this is what sema needs to handle `switch` on it.
@@ -285,6 +287,8 @@ private:
 
 struct Program {
     std::vector<Directive> directives;  // #include/#define lines, passed through to the C output
+    // an `#include` after the first item starts a new part: the C keeps it where it was, after the items before it
+    int segs = 1;
     CHeaders cheaders;                  // what they declare
     std::vector<Builtin> builtins;               // of the packages in use or automatic; filled by load, then not touched
     std::vector<std::set<std::string>> imports;  // by Loc::file: the packages that file may use

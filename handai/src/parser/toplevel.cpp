@@ -12,6 +12,8 @@ Program Parser::program() {
     MacroState state;
     std::shared_ptr<const MacroState> snapshot;
     int ifDepth = 0;
+    int seg = 0;
+    bool items = false;  // an item seen: a later `#include` keeps its place after it
     while (cur().k != T::Eof) {
         skipAttrs();
         if (cur().k == T::Eof) break;
@@ -22,7 +24,11 @@ Program Parser::program() {
             else if (d == "endif" && !cond.empty()) cond.pop_back();
             else if (d == "define") { noteMacro(text); noteDef(text); }
             else if (d == "undef") defs_.erase(macroName(text));
-            else if (d == "include") includeLocal(text, prog);
+            else if (d == "include") {
+                includeLocal(text, prog);
+                // `#include "x"` keeps its place after the items before it; a `<system>` header only declares: to the top
+                if (items && text.find('"') != std::string::npos) { seg++; items = false; }
+            }
             if (d == "if" || d == "ifdef" || d == "ifndef") ifDepth++;
             else if (d == "endif") ifDepth--;
             // A macro that changes along the file cannot move to the top: it travels with the items.
@@ -33,12 +39,13 @@ Program Parser::program() {
             } else if (d == "pragma") {  // order against the types matters (#pragma pack)
                 if (text.find("once") == std::string::npos) {
                     prog.types.push_back(directiveStmt());
+                    prog.types.back()->seg = seg;
                     guardNew(prog, cond, marked, prog.types.size() - 1, prog.funcs.size(), top_.size());
                 } else {
                     p_++;
                 }
             } else {
-                prog.directives.push_back({text, cur().loc});
+                prog.directives.push_back({text, cur().loc, seg});
                 p_++;
             }
             continue;
@@ -140,16 +147,18 @@ Program Parser::program() {
         }
         parseMethods(prog);
         guardNew(prog, cond, marked, types, funcs, top);
-        for (size_t i = types; i < prog.types.size(); i++) prog.types[i]->macros = snapshot;
+        for (size_t i = types; i < prog.types.size(); i++) { prog.types[i]->macros = snapshot; prog.types[i]->seg = seg; }
         for (size_t i = funcs; i < prog.funcs.size(); i++)
-            if (!prog.funcs[i].fromHeader) prog.funcs[i].macros = snapshot;
-        for (size_t i = top; i < top_.size(); i++) top_[i].s->macros = snapshot;
-        for (size_t i = raws; i < prog.rawFuncs.size(); i++) prog.rawFuncs[i]->macros = snapshot;
+            if (!prog.funcs[i].fromHeader) { prog.funcs[i].macros = snapshot; prog.funcs[i].seg = seg; }
+        for (size_t i = top; i < top_.size(); i++) { top_[i].s->macros = snapshot; top_[i].s->seg = seg; }
+        for (size_t i = raws; i < prog.rawFuncs.size(); i++) { prog.rawFuncs[i]->macros = snapshot; prog.rawFuncs[i]->seg = seg; }
+        items = items || prog.types.size() > types || prog.funcs.size() > funcs || top_.size() > top || prog.rawFuncs.size() > raws;  // `using` is none
     }
     finalMacros_ = snapshot;
+    prog.segs = seg + 1;
     for (auto it = marked.rbegin(); it != marked.rend(); ++it)  // from the end: indices stay valid
         prog.directives.insert(prog.directives.begin() + (long long)*it + 1,
-                               {"#define " + marker(*it) + " 1", prog.directives[*it].loc});
+                               {"#define " + marker(*it) + " 1", prog.directives[*it].loc, prog.directives[*it].seg});
     placeTopLevel(prog);
     for (auto& f : synth_) prog.funcs.push_back(std::move(f));  // constructors of the enums with data
     prog.dataEnums = std::move(dataEnums_);
@@ -456,6 +465,7 @@ void Parser::placeTopLevel(Program& prog) {
                 auto d = mkS(SK::Decl, lhs.loc);
                 d->name = lhs.text;
                 d->macros = t.s->macros;
+                d->seg = t.s->seg;
                 d->e = std::move(t.s->e->kids[1]);
                 prog.globals.push_back(std::move(d));
             }

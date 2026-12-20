@@ -14,7 +14,7 @@ namespace hn {
 
 inline const std::set<std::string> kTypeWords = {"void",     "char",   "short",    "int",   "long",
                                           "float",    "double", "signed",   "unsigned", "_Bool",
-                                          "struct",   "union",  "enum",     "__int128", "_Complex", "_Imaginary",
+                                          "struct",   "union",  "enum",     "__int128", "_Complex", "__complex__", "_Imaginary",
                                           "__float128", "_Float16", "__fp16"};
 inline const std::set<std::string> kTypeofWords = {"typeof", "__typeof__", "__typeof", "typeof_unqual", "__typeof_unqual__"};
 // qualifiers/storage words allowed among type words; kept in output
@@ -27,7 +27,7 @@ inline const std::set<std::string> kAttrWords = {"_Alignas", "alignas", "__attri
 inline const std::set<std::string> kKeywords = {"return", "if",   "else",   "while",  "for",    "break",
                                          "continue", "sizeof", "do", "switch", "goto",   "static",
                                          "typedef", "case", "default", "extern", "_Static_assert",
-                                         "_Generic", "_Alignof", "__alignof__", "__alignof"};
+                                         "_Generic", "_Alignof", "__alignof__", "__alignof", "__real__", "__imag__"};
 
 // Is the `{` at `open` the body of an enum with data? Some enumerator, at the start of an item, is followed by `(`:
 // `enum Pay { Cash, Card(int last4) }`. (`A = f(1)` has the call after an `=`, so it is not one.)
@@ -163,6 +163,8 @@ private:
     bool sawAuto_ = false, sawConstexpr_ = false;
     std::map<std::string, Type> typeofs_;  // "typeof#N" word -> its type
     std::string typeofWord();
+    bool macroTypeAt(size_t k) const;
+    std::string macroTypeWord();
     std::string ownedWord();
     Type baseType(const std::vector<std::string>& words, int ptr);
     std::string tagged(const std::string& kw, const std::string& attrs);

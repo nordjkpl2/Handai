@@ -10,6 +10,16 @@ build/
 .build
 .private
 .cache
+compile_commands.json
+.new
+*.new
+*.sh.new
+.sh.new
+.tmp
+*.tmp
+.temp
+*.temp
+hn-test-suite/.tmp/
 #desktop
 desktop.ini
 *.ini

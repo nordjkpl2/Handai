@@ -56,7 +56,7 @@ std::map<std::string, TypeEntry>& registry() {
     static std::map<std::string, TypeEntry> m = baseTypes();
     return m;
 }
-std::set<std::string> baseArithNames() { return {"__int128", "_Complex", "_Imaginary", "__float128", "_Float16", "__fp16"}; }
+std::set<std::string> baseArithNames() { return {"__int128", "_Complex", "__complex__", "_Imaginary", "__float128", "_Float16", "__fp16"}; }
 std::set<std::string>& arithNames() {
     static std::set<std::string> s = baseArithNames();
     return s;

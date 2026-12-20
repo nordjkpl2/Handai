@@ -1,54 +1,72 @@
 #!/bin/sh
 # Usage: tests/run.sh   (from anywhere). Needs build/hn and a C compiler ($CC, default clang) on PATH.
+# JOBS=n sets how many tests run at once (default: 3 per core).
 cd "$(dirname "$0")/.." || exit 1
+# temp files and test exes inside the repo, which Windows Defender skips; the first script removes them on exit
+if [ -z "$HN_TMP" ]; then HN_TMP=$(pwd -W 2>/dev/null || pwd)/.tmp/$$; mkdir -p "$HN_TMP"; trap 'rm -rf "$HN_TMP"' EXIT; fi
+export HN_TMP TMPDIR="$HN_TMP" TMP="$HN_TMP" TEMP="$HN_TMP"
 if [ -z "$HN" ]; then HN=../handai/build/hn.exe; [ -x "$HN" ] || HN=../handai/build/hn; fi  # HN=./build-x/hn.exe picks another build; .exe first: `hn out` may create a build/hn/ folder
-export HN_LIB=tests/lib  # packages made for the tests; lib/ is still found beside hn
-pass=0; failn=0
-ok()  { pass=$((pass+1)); echo "ok   $1"; }
-bad() { failn=$((failn+1)); echo "FAIL $1: $2"; }
+export HN HN_LIB=tests/lib  # packages made for the tests; lib/ is still found beside hn
 
-# Windows executables print CRLF; compare with CR removed (octal 015).
-for f in tests/run/*.hn; do
-  exp="${f%.hn}.out"; out=$($HN run "$f" 2>&1 | tr -d '\015')
-  extra=  # `// not-in-c: a b`: names that must not reach the generated C (unused parts of a package)
-  for name in $(sed -n 's|^// not-in-c: *||p' "$f" | tr -d '
-'); do
-    if $HN "$f" | grep -qw "$name"; then extra="$extra $name"; fi
-  done
-  if [ -n "$extra" ]; then bad "$f" "unused code in the C:$extra"
-  elif [ "$out" = "$(cat "$exp")" ]; then ok "$f"; else bad "$f" "output differs"; echo "$out" | diff - "$exp" | head -5; fi
-done
+# one test, run in parallel by the parent below: prints `ok NAME` or `FAIL NAME: why`
+if [ "$1" = --one ]; then
+  f=$2; t=$(mktemp -d)
+  ok()  { echo "ok   $f"; }
+  bad() { echo "FAIL $f: $1"; }
+  case "$f" in
+  tests/run/*)
+    exp="${f%.hn}.out"; out=$($HN run "$f" 2>&1 | tr -d '\015')
+    extra=  # `// not-in-c: a b`: names that must not reach the generated C (unused parts of a package)
+    for name in $(sed -n 's|^// not-in-c: *||p' "$f" | tr -d '\015'); do
+      if $HN "$f" | grep -qw "$name"; then extra="$extra $name"; fi
+    done
+    if [ -n "$extra" ]; then bad "unused code in the C:$extra"
+    elif [ "$out" = "$(cat "$exp")" ]; then ok; else bad "output differs"; echo "$out" | diff - "$exp" | head -5; fi ;;
+  tests/fail/*)
+    want=$(sed -n 's|^// expect-error: *||p' "$f" | head -1)
+    warn=$(sed -n 's|^// expect-warning: *||p' "$f" | head -1)
+    # hn's warnings come from translating: a warning test needs no C compiler nor run
+    if [ -n "$warn" ] && [ -z "$want" ]; then err=$($HN "$f" -o "$t/o.c" 2>&1 >/dev/null); rc=$?
+    else err=$($HN run "$f" 2>&1 >/dev/null); rc=$?; fi
+    if [ -n "$want" ]; then
+      if [ $rc -ne 0 ] && echo "$err" | grep -qF "$want"; then ok; else bad "expected error '$want', got rc=$rc: $err"; fi
+    elif [ -n "$warn" ]; then
+      if [ $rc -eq 0 ] && echo "$err" | grep -qF "$warn"; then ok; else bad "expected warning '$warn' and success, got rc=$rc: $err"; fi
+    fi ;;
+  tests/mem/*)
+    exp="${f%.hn}.out"
+    if ! $HN "$f" -o "$t/m.c"; then bad "does not build"
+    else
+      cc="$CC"; head -1 "$t/m.c" | grep -q 'c++' && cc="${CXX:-clang++} -x c++ -std=c++26"
+      if ! $cc -w -include tests/leak.h "$t/m.c" -o "$t/m.exe"; then bad "does not build"
+      else
+        out=$("$t/m.exe" 2>"$t/m.err" | tr -d '\015'); leak=$(tr -d '\015' < "$t/m.err")
+        if [ "$out" != "$(cat "$exp")" ]; then bad "output differs"
+        else case "$leak" in
+          "leak: 0"|"")
+            if [ -n "$HN_ASAN" ] && ! { $cc -w -g -fsanitize=address "$t/m.c" -o "$t/s.exe" && "$t/s.exe" >/dev/null 2>"$t/s.err"; }; then
+              bad "AddressSanitizer"; head -5 "$t/s.err"
+            else ok; fi ;;
+          *) bad "$leak" ;;
+        esac; fi
+      fi
+    fi ;;
+  esac
+  rm -rf "$t"; exit 0
+fi
 
-for f in tests/fail/*.hn; do
-  err=$($HN run "$f" 2>&1 >/dev/null); rc=$?
-  want=$(sed -n 's|^// expect-error: *||p' "$f" | head -1)
-  warn=$(sed -n 's|^// expect-warning: *||p' "$f" | head -1)
-  if [ -n "$want" ]; then
-    if [ $rc -ne 0 ] && echo "$err" | grep -qF "$want"; then ok "$f"; else bad "$f" "expected error '$want', got rc=$rc: $err"; fi
-  elif [ -n "$warn" ]; then
-    if [ $rc -eq 0 ] && echo "$err" | grep -qF "$warn"; then ok "$f"; else bad "$f" "expected warning '$warn' and success, got rc=$rc: $err"; fi
-  fi
-done
-
-# owned<T> programs: right output, every allocation freed (tests/leak.h counts them), and clean under
-# AddressSanitizer (use after free, double free) when the C compiler has it.
+ok()  { echo "ok   $1"; }
+bad() { echo "FAIL $1: $2"; }
 CC=${CC:-clang}; tmp=${TMPDIR:-${TEMP:-/tmp}}/hn_mem.$$; mkdir -p "$tmp"
 echo 'int main(void) { return 0; }' > "$tmp/a.c"
-asan=; $CC -fsanitize=address "$tmp/a.c" -o "$tmp/a.exe" 2>/dev/null && "$tmp/a.exe" 2>/dev/null && asan=1
-[ -n "$asan" ] || echo "note: no AddressSanitizer here, only counting allocations"
-for f in tests/mem/*.hn; do
-  exp="${f%.hn}.out"
-  if ! $HN "$f" -o "$tmp/m.c"; then bad "$f" "does not build"; continue; fi
-  cc="$CC"; head -1 "$tmp/m.c" | grep -q 'c++' && cc="${CXX:-clang++} -x c++ -std=c++26"
-  if ! $cc -w -include tests/leak.h "$tmp/m.c" -o "$tmp/m.exe"; then bad "$f" "does not build"; continue; fi
-  out=$("$tmp/m.exe" 2>"$tmp/m.err" | tr -d '\015'); leak=$(tr -d '\015' < "$tmp/m.err")
-  if [ "$out" != "$(cat "$exp")" ]; then bad "$f" "output differs"; continue; fi
-  case "$leak" in "leak: 0"|"") ;; *) bad "$f" "$leak"; continue ;; esac
-  if [ -n "$asan" ]; then
-    $cc -w -g -fsanitize=address "$tmp/m.c" -o "$tmp/s.exe" && "$tmp/s.exe" >/dev/null 2>"$tmp/s.err" || { bad "$f" "AddressSanitizer"; head -5 "$tmp/s.err"; continue; }
-  fi
-  ok "$f"
-done
+# owned<T> programs: right output, every allocation freed (tests/leak.h counts them), and clean under
+# AddressSanitizer (use after free, double free) when the C compiler has it.
+HN_ASAN=; $CC -fsanitize=address "$tmp/a.c" -o "$tmp/a.exe" 2>/dev/null && "$tmp/a.exe" 2>/dev/null && HN_ASAN=1
+[ -n "$HN_ASAN" ] || echo "note: no AddressSanitizer here, only counting allocations"
+export CC CXX HN_ASAN
+
+# the checks below share $tmp, so they run one after another, but beside the per-file tests
+{
 # paths reach the C compiler's command line: shell characters there must stay text
 odd="$tmp/a b\$(echo x)'c&"; mkdir -p "$odd"; cp tests/run/additions.hn "$odd/p.hn"
 out=$($HN run "$odd/p.hn" 2>&1 | tr -d '\015')
@@ -75,10 +93,14 @@ if [ "$out" = "5 10 2 3" ]; then ok "abi hn out #include .hn"; else bad "abi hn 
 if $HN --emit=asm tests/abi/lib.hn -o "$tmp/lib.s" 2>/dev/null && grep -q 'hdn_add:' "$tmp/lib.s"; then ok "emit asm"; else bad "emit asm" "no hdn_add in lib.s"; fi
 # --emit=binary: the built exe as text bits; first line is offset 0, then 8 bytes of 0/1
 if $HN --emit=binary tests/run/additions.hn -o "$tmp/a.bits.txt" 2>/dev/null && head -1 "$tmp/a.bits.txt" | grep -qE '^00000000:( [01]{8}){8}$'; then ok "emit binary"; else bad "emit binary" "bad a.bits.txt"; fi
-rm -rf "$tmp" "$odd"
-
+} > "$tmp/tail" 2>&1 &
 # what hn says about the bugs of tests/safety (the Rust side is only run by hand: tests/safety.sh)
-if sh tests/safety.sh --check; then pass=$((pass+1)); else failn=$((failn+1)); fi
-
+sh tests/safety.sh --check > "$tmp/safety" 2>&1 &
+# Windows executables print CRLF; compare with CR removed (octal 015).
+ls tests/run/*.hn tests/fail/*.hn tests/mem/*.hn | xargs -P "${JOBS:-$(($(nproc) * 3))}" -n 1 sh tests/run.sh --one > "$tmp/res"
+wait
+sort -s -k2,2 "$tmp/res" | cat - "$tmp/tail" "$tmp/safety" | grep -v '^ok '
+pass=$(cat "$tmp/res" "$tmp/tail" "$tmp/safety" | grep -c '^ok '); failn=$(cat "$tmp/res" "$tmp/tail" "$tmp/safety" | grep -c '^FAIL')
+rm -rf "$tmp"
 echo "$pass passed, $failn failed"
 [ $failn -eq 0 ]

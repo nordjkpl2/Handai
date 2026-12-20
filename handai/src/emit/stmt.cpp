@@ -217,7 +217,16 @@ void Emitter::statement(const Stmt& s) {
             breakLabel(s);
             break;
         case SK::Label: pad(); o_ << s.name << ":;\n"; break;
-        case SK::Directive: o_ << s.name << "\n"; break;
+        case SK::Directive: {
+            // `#include <stdio.h>` in a function: C refuses a header there (it defines functions); it only declares, so to the top
+            std::istringstream lines(s.name);  // several directives in a row come as one statement
+            for (std::string l; std::getline(lines, l);) {
+                const std::string w = squeeze(l);
+                if (fn_ && (w.rfind("#include <", 0) == 0 || w.rfind("#include<", 0) == 0)) bodyIncludes_.insert(l);
+                else o_ << l << "\n";
+            }
+            break;
+        }
         case SK::StaticAssert:
             pad();
             o_ << "_Static_assert(" << expr(*s.e, true) << ", " << (s.name.empty() ? "\"\"" : s.name) << ");\n";
