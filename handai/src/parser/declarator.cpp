@@ -9,7 +9,7 @@ std::vector<ExprP> Parser::dimList() {
     std::vector<ExprP> dims;
     while (isP("[")) {
         p_++;
-        while (cur().k == T::Ident && (kQualWords.count(cur().text) || cur().text == "static")) {
+        while (cur().k == T::Ident && (kQualWords.contains(cur().text) || cur().text == "static")) {
             if (cur().text != "static") dimQuals_ += (dimQuals_.empty() ? "" : " ") + cur().text;
             p_++;
         }
@@ -56,7 +56,7 @@ int Parser::pointers() {
     while (acceptP("*")) {
         n++;
         ptrQual_.clear();
-        while (cur().k == T::Ident && !cur().nl && kQualWords.count(cur().text))
+        while (cur().k == T::Ident && !cur().nl && kQualWords.contains(cur().text))
             ptrQual_ += (ptrQual_.empty() ? "" : " ") + t_[p_++].text;
         while (atAttribute()) ptrQual_ += (ptrQual_.empty() ? "" : " ") + attribute();  // `T * __attribute__((x)) f(`
     }
@@ -112,7 +112,7 @@ bool Parser::oldStyleAhead() const {
     size_t k = 0;
     for (;;) {
         const Token& n = at(k);
-        if (n.k != T::Ident || kKeywords.count(n.text) || typeStartAt(k)) return false;
+        if (n.k != T::Ident || kKeywords.contains(n.text) || typeStartAt(k)) return false;
         if (at(k + 1).text == ")") break;
         if (at(k + 1).text != ",") return false;
         k += 2;
@@ -179,7 +179,7 @@ Type Parser::declarator(const std::vector<std::string>& words, int ptr, std::str
         int stars = 0;
         while (acceptP("*")) { stars++; while (isId("const") || isId("volatile")) p_++; }
         if (stars != 1) fail("only a single `(*name)(...)` function pointer is supported yet (use a typedef for more)");
-        if (cur().k == T::Ident && !kKeywords.count(cur().text)) { nameLoc = cur().loc; name = cur().text; p_++; }
+        if (cur().k == T::Ident && !kKeywords.contains(cur().text)) { nameLoc = cur().loc; name = cur().text; p_++; }
         else if (!nameOpt) fail("expected a name");
         auto dims = dimList();
         if (isP("(")) fail("a function returning a function pointer is only supported as a top-level function");
@@ -200,7 +200,7 @@ Type Parser::declarator(const std::vector<std::string>& words, int ptr, std::str
         expectP(")");
         return wrapDims(fnPtrType(base, ps, variadic), dims);
     }
-    if (cur().k == T::Ident && !kKeywords.count(cur().text)) { nameLoc = cur().loc; name = cur().text; p_++; }
+    if (cur().k == T::Ident && !kKeywords.contains(cur().text)) { nameLoc = cur().loc; name = cur().text; p_++; }
     else if (!nameOpt) fail("expected a name");
     return arrays(std::move(base));
 }

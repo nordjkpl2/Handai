@@ -9,7 +9,7 @@ namespace hn {
 
 const Stmt* Borrow::lastUse(const VarInfo* v, size_t from) {
     const Scope& sc = scopes_.back();
-    if (!sc.stmts || pinnedOf_[fn_].count(v)) return nullptr;
+    if (!sc.stmts || pinnedOf_[fn_].contains(v)) return nullptr;
     std::set<const VarInfo*> set = aliasesOf_[fn_][v];
     set.insert(v);
     const Stmt* last = nullptr;
@@ -58,9 +58,9 @@ void Borrow::leave(Flow& flow, const std::vector<const VarInfo*>& vars) {
     if (!flow.live) return;
     const std::set<const VarInfo*> gone(vars.begin(), vars.end());
     for (auto& [w, st] : flow.v) {
-        if (gone.count(w)) continue;
+        if (gone.contains(w)) continue;
         for (auto it = st.borrows.begin(); it != st.borrows.end();) {
-            if (!it->ext && gone.count(it->root) && !isStaticVar(it->root)) {
+            if (!it->ext && gone.contains(it->root) && !isStaticVar(it->root)) {
                 st.poison = q(w) + " points into " + q(it->root) + ", which no longer exists here";
                 st.poisonIsError = owner(it->root) || arena(it->root) || w->type.k == TK::Slice;
                 it = st.borrows.erase(it);

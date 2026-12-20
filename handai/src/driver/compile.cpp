@@ -86,7 +86,7 @@ void packageTable(const std::vector<std::string>& files, const std::vector<std::
     // the program's own includes first: a header both it and a lib .h include is the compiler's
     for (const bool lib : {false, true})
     for (const auto& [key, text] : preprocessed) {
-        if (lib != (key.rfind("lib:", 0) == 0)) continue;
+        if (lib != (key.starts_with("lib:"))) continue;
         std::vector<bool> stack{false};  // is the current file a system header
         for (size_t at = 0; at < text.size();) {
             size_t end = text.find('\n', at);
@@ -97,17 +97,17 @@ void packageTable(const std::vector<std::string>& files, const std::vector<std::
             const size_t a = ln.find('"'), b = ln.rfind('"');
             if (a == std::string::npos || b <= a) continue;
             const std::string flags = ln.substr(b + 1);
-            const bool system = flags.find(" 3") != std::string::npos;
-            if (flags.find(" 2") != std::string::npos) {
+            const bool system = flags.contains(" 3");
+            if (flags.contains(" 2")) {
                 if (stack.size() > 1) stack.pop_back();
                 continue;
             }
-            if (flags.find(" 1") == std::string::npos) continue;
+            if (!flags.contains(" 1")) continue;
             const bool parentSystem = stack.back();
             stack.push_back(system);
             std::string path = ln.substr(a + 1, b - a - 1);
             for (size_t d; (d = path.find("\\\\")) != std::string::npos;) path.erase(d, 1);
-            if (parentSystem || path.find("hn_probe_") != std::string::npos || path[0] == '<') continue;
+            if (parentSystem || path.contains("hn_probe_") || path[0] == '<') continue;
             std::string name = fs::path(path).filename().string();
             if (const size_t inc = path.rfind("include/"); system && inc != std::string::npos) name = path.substr(inc + 8);
             headers.emplace(name, std::make_pair(path, lib ? "handai (lang) " + key.substr(4)
@@ -150,11 +150,11 @@ std::string ownLines(const std::string& preprocessed, std::vector<int>& lines) {
             file = text.substr(a + 1, b - a - 1);
             system = text.find(" 3", b) != std::string::npos;
             // the probe is `#include "the file"`: the first file it enters is the one
-            if (main.empty() && !system && file[0] != '<' && file.find("hn_probe_") == std::string::npos) main = file;
+            if (main.empty() && !system && file[0] != '<' && !file.contains("hn_probe_")) main = file;
             continue;
         }
         const int here = line++;
-        if (system || main.empty() || file[0] == '<' || file.find("hn_probe_") != std::string::npos) continue;
+        if (system || main.empty() || file[0] == '<' || file.contains("hn_probe_")) continue;
         if (!text.empty() && text[0] == '#') continue;  // `#define` (kept by -dD), `#pragma`
         out += text + "\n";
         lines.push_back(file == main ? here : 0);
@@ -232,7 +232,7 @@ bool compileHn(const std::string& in, const std::string& source, bool unchecked,
                 std::string key = probe;  // the same headers on every pass: the C compiler reads them once
                 for (const std::string& d : dirs) key += '\0' + d;
                 auto it = seen.find(key);
-                if (it == seen.end()) it = seen.emplace(key, preprocess(probe, dirs, flags)).first;
+                if (it == seen.end()) it = seen.emplace(key, preprocess(probe, dirs, flags, true)).first;
                 return it->second;
             }, extra, emitCpp);
         } catch (const CompileError& e) {
@@ -286,7 +286,7 @@ bool compileHn(const std::string& in, const std::string& source, bool unchecked,
     if (colored()) {  // under the 📦 notes; after emit, which knows the lib functions used and so their .h
         std::set<std::string> copied;  // a lib .h: keyed "lib:" + its name, so the table says it is the origin
         for (const Builtin& b : prog.builtins)
-            if (prog.usedBuiltins.count(&b) && copied.insert(b.support).second)
+            if (prog.usedBuiltins.contains(&b) && copied.insert(b.support).second)
                 seen.emplace("lib:" + b.supportFile, preprocess(b.support, {}, flags));
         packageTable(files, prog.imports, added, seen);
     }

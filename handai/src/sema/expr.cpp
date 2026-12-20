@@ -6,7 +6,7 @@
 namespace hn {
 
 namespace {
-bool bitInt(const Type& t) { return t.c.find("_BitInt(") != std::string::npos; }
+bool bitInt(const Type& t) { return t.c.contains("_BitInt("); }
 }  // namespace
 
 // Writing to a `const` variable, or to a field/element stored inside one.
@@ -35,7 +35,7 @@ Type Sema::exprImpl(Expr& e, bool allowDecl) {
         }
         case EK::Char: return typeOfKind(TK::Int);  // 'a' is an int in C
         case EK::Str:
-            if (e.text.compare(0, 2, "L\"") == 0 || e.text.compare(0, 2, "u\"") == 0 || e.text.compare(0, 2, "U\"") == 0)
+            if (e.text.starts_with("L\"") || e.text.starts_with("u\"") || e.text.starts_with("U\""))
                 return {TK::Ptr, "const void*"};
             return typeOfKind(TK::Str);
         case EK::Ident: return ident(e);
@@ -89,7 +89,7 @@ Type Sema::exprImpl(Expr& e, bool allowDecl) {
         case EK::Cast: visitType(e.ctype); expr(*e.kids[0]); return e.ctype;
         case EK::SizeofT: visitType(e.ctype); return {TK::ULLong, "size_t"};
         case EK::LabelAddr:
-            if (!labels_.count(e.text)) err(e.loc, "no label '" + e.text + "' in this function");
+            if (!labels_.contains(e.text)) err(e.loc, "no label '" + e.text + "' in this function");
             return {TK::Ptr, "void*"};
         case EK::StmtExpr: {
             Type last = typeOfKind(TK::Void);
@@ -147,7 +147,7 @@ Type Sema::exprImpl(Expr& e, bool allowDecl) {
         case EK::Member: return memberExpr(e);
         case EK::SliceOp: {
             Type bt = expr(*e.kids[0]);
-            bool hasHi = e.member.find('h') != std::string::npos;
+            bool hasHi = e.member.contains('h');
             for (size_t i = 1; i < e.kids.size(); i++) {
                 Type it = expr(*e.kids[i]);
                 if (it.known() && !it.integral()) err(e.kids[i]->loc, "a slice bound must be an integer");
@@ -237,7 +237,7 @@ Captures captures(const std::string& text) {
         for (const std::string& n : readNames(item.substr(eq + 1))) c.named[n] = ref || address ? '&' : '=';
     }
     for (const std::string& n : own)
-        if (!c.named.count(n)) c.named[n] = 0;
+        if (!c.named.contains(n)) c.named[n] = 0;
     while (i < text.size() && std::isspace((unsigned char)text[i])) i++;
     if (i < text.size() && text[i] == '(')
         for (const std::string& param : parts(text, i)) {
@@ -326,7 +326,7 @@ Type Sema::ident(Expr& e) {
     if (fromHeader && t.known()) return t;
     if (headerName(e.loc, e.text, t) || fromHeader) return t;
     if (inMacroCall_) return {};  // a macro argument need not be a value: STR(name), offsetof-like uses
-    if (!macroCallee_.empty() && headers() && headers()->funcMacros.count(macroCallee_)) return {};
+    if (!macroCallee_.empty() && headers() && headers()->funcMacros.contains(macroCallee_)) return {};
     undeclared(e.loc, e.text);
     return {};
 }
@@ -365,7 +365,7 @@ Type Sema::memberExpr(Expr& e) {
         return {};  // opaque or from a C header
     }
     if (const Stmt* f = member(*def, e.member)) return f->type;
-    if (lenient_.count(def)) return {};
+    if (lenient_.contains(def)) return {};
     err(e.loc, "no member '" + e.member + "' in '" + st.c + "'");
     return {};
 }
@@ -423,14 +423,14 @@ Type Sema::assign(Expr& e, bool allowDecl) {
         if (!v) {
             if (e.text != "=" || !allowDecl || P_.plainC) {  // C never declares by assigning
                 Type ht;
-                if (macros_.count(lhs.text) || headerName(lhs.loc, lhs.text, ht) || headerValue(lhs.text, ht)) return rt;  // `errno = 0`
+                if (macros_.contains(lhs.text) || headerName(lhs.loc, lhs.text, ht) || headerValue(lhs.text, ht)) return rt;  // `errno = 0`
                 undeclared(lhs.loc, lhs.text);
                 return rt;
             }
             if (lhs.text == "errno" && haveInclude_) { lhs.type = typeOfKind(TK::Int); return lhs.type; }
             Type ht;
             if (headerLvalue(lhs.text, ht)) { lhs.type = ht; return ht; }
-            if (P_.cpp && lhs.text.find("::") != std::string::npos) return rt;  // `Class::member = ...`
+            if (P_.cpp && lhs.text.contains("::")) return rt;  // `Class::member = ...`
             rt = decay(rt);
             if (rt.k == TK::Other && rt.c == "hn_arena") return convert(rhs, rt, rt), rt;  // refused: a copy
             if (!inferable(rt)) {

@@ -104,13 +104,13 @@ private:
     bool attributes() {
         bool any = false;
         for (;;) {
-            if (at().k == 'i' && kGrouped.count(at().s)) {
+            if (at().k == 'i' && kGrouped.contains(at().s)) {
                 p_++;
                 while (is("volatile") || is("__volatile__")) p_++;
                 if (is("(")) skipGroup();
             } else if (is("[") && is("[", 1)) {
                 skipGroup();
-            } else if (at().k == 'i' && kIgnored.count(at().s)) {
+            } else if (at().k == 'i' && kIgnored.contains(at().s)) {
                 p_++;
             } else {
                 return any;
@@ -158,7 +158,7 @@ private:
         typedefs_[name] = ct;
         d_.typedefs[name] = ct.t;
         if (ct.t.k == TK::Other) {  // a struct under another name
-            std::string key = old.compare(0, 6, "const ") == 0 ? old.substr(6) : old;
+            std::string key = old.starts_with("const ") ? old.substr(6) : old;
             auto a = d_.aliases.find(key);
             if (a != d_.aliases.end()) key = a->second;
             if (key != name) d_.aliases[name] = key;
@@ -227,7 +227,7 @@ private:
         if (!any) throw Skip{};
         CT r = named;
         if (base.empty() && !uns && !sig && !sh && !longs) {
-            if (constant && !r.fn && r.t.c.compare(0, 6, "const ") != 0) r.t.c = "const " + r.t.c;
+            if (constant && !r.fn && !r.t.c.starts_with("const ")) r.t.c = "const " + r.t.c;
             return r;
         }
         TK k;
@@ -304,7 +304,7 @@ private:
             const CT base = specifiers(td, constant);
             if (accept(";")) {  // an anonymous member: its fields belong here
                 auto it = d_.structs.find(base.t.c);
-                if (base.t.k == TK::Other && base.t.c.find('<') != std::string::npos && it != d_.structs.end())
+                if (base.t.k == TK::Other && base.t.c.contains('<') && it != d_.structs.end())
                     for (const StmtP& m : it->second->stmts) s->stmts.push_back(copyField(*m));
                 continue;
             }
@@ -425,7 +425,7 @@ private:
         const Tok& n = at(1);
         if (n.s == "*" || n.s == "(" || n.s == "^" || n.s == "[") return true;
         if (n.k != 'i') return false;
-        if (kGrouped.count(n.s) || n.s == "__cdecl" || n.s == "__stdcall" || n.s == "__fastcall") return true;
+        if (kGrouped.contains(n.s) || n.s == "__cdecl" || n.s == "__stdcall" || n.s == "__fastcall") return true;
         return !isTypeWord(n.s) && at(2).s == ")";  // `int (name)(void)`
     }
 
@@ -433,7 +433,7 @@ private:
         static const std::set<std::string> words = {"void",  "char",     "short",   "int",    "long",   "float",
                                                     "double", "signed",  "unsigned", "_Bool", "struct", "union",
                                                     "enum",  "const",    "__int64", "__int32", "__int16", "__int8"};
-        return words.count(w) || typedefs_.count(w);
+        return words.contains(w) || typedefs_.contains(w);
     }
 
     std::shared_ptr<FuncSig> parameters() {

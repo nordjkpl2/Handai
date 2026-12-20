@@ -12,7 +12,7 @@ void Borrow::use(const VarInfo* v, Loc l) {
     if (it == s_.v.end()) return;
     VState& st = it->second;
     uses_[v]++;
-    if (st.moved && owner(v) && !movedNow_.count(v))  // moved in this same expression: full() says it
+    if (st.moved && owner(v) && !movedNow_.contains(v))  // moved in this same expression: full() says it
         err(l, "use of moved value " + q(v) + " (moved at " + ln(st.movedAt) + ")");
     if (!st.poison.empty()) {
         diag(st.poisonIsError, l, st.poison);
@@ -27,7 +27,7 @@ void Borrow::noteAliases(const VarInfo* v, const Origins& o) {
 
 void Borrow::poisonBorrowers(const VarInfo* root, const std::string& why) {
     for (auto& [w, st] : s_.v) {
-        if (w == root || !st.borrows.count({root, false})) continue;
+        if (w == root || !st.borrows.contains({root, false})) continue;
         st.poison = q(w) + " points into " + q(root) + ", which " + why;
         st.poisonIsError = true;
         st.borrows.erase({root, false});
@@ -66,7 +66,7 @@ Origins Borrow::moveFrom(Expr& e, const VarInfo* dest) {
                     other.borrows.insert({dest, false});
                     aliasesOf_[fn_][dest].insert(w);
                 }
-            if (pinnedOf_[fn_].count(v)) pinnedOf_[fn_].insert(dest);
+            if (pinnedOf_[fn_].contains(v)) pinnedOf_[fn_].insert(dest);
         } else if (!dest) {
             poisonBorrowers(v, "was moved away at " + ln(e.loc));
         }

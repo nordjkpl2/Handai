@@ -247,7 +247,7 @@ void Borrow::libraryBounds(const Expr& call, const std::string& name) {
     if (name == "gets") hwarn(call.loc, "gets() cannot know the size of the buffer: use fgets()");
     if ((name == "scanf" && n >= 1) || ((name == "fscanf" || name == "sscanf") && n >= 2)) {
         const Expr& fmt = arg(name == "scanf" ? 0 : 1);
-        if (fmt.k == EK::Str && (fmt.text.find("%s") != std::string::npos || fmt.text.find("%[") != std::string::npos))
+        if (fmt.k == EK::Str && (fmt.text.contains("%s") || fmt.text.contains("%[")))
             hwarn(call.loc, name + "() with '%s' reads without a limit: give the size, as in %31s");
     }
     long long k = 0;

@@ -54,7 +54,7 @@ std::string findSource() {
 // one argument may also end in ".c", but it has spaces and is not a file.
 bool isInput(const std::string& a) {
     const fs::path ext = fs::path(a).extension();
-    return (ext == ".hn" || ext == ".c" || isCppFile(a)) && (a.find(' ') == std::string::npos || fs::exists(a));
+    return (ext == ".hn" || ext == ".c" || isCppFile(a)) && (!a.contains(' ') || fs::exists(a));
 }
 
 bool addInput(Options& o, const std::string& a) {
@@ -88,7 +88,7 @@ bool compilerFlag(Options& o, int argc, char** argv, int& i) {
         (kind == 'L' || kind == 'l' ? o.libs : o.flags).push_back(a);
         return true;
     }
-    if (a.rfind("-std=", 0) != 0 && kind != 'O' && kind != 'g' && kind != 'm' && kind != 'f' && kind != 'W') return false;
+    if (!a.starts_with("-std=") && kind != 'O' && kind != 'g' && kind != 'm' && kind != 'f' && kind != 'W') return false;
     o.flags.push_back(a);
     return true;
 }

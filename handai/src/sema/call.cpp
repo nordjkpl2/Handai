@@ -43,7 +43,7 @@ const Func* Sema::methodOf(const Stmt* def, const std::string& name) {
 
 bool Sema::staticCall(Expr& callee) {
     const Expr& base = *callee.kids[0];
-    if (callee.text != "." || base.k != EK::Ident || find(base.text) || findFunc(base.text, base.loc) || macros_.count(base.text))
+    if (callee.text != "." || base.k != EK::Ident || find(base.text) || findFunc(base.text, base.loc) || macros_.contains(base.text))
         return false;
     const Stmt* def = nullptr;
     for (const char* kw : {"", "struct ", "union "}) {
@@ -221,11 +221,11 @@ Type Sema::call(Expr& e) {
         callee.text = f->name;
         return callWith(e, *sigOf(*f), "'" + name + "'", f);
     }
-    if (name == "owned" && !macros_.count(name)) return ownedNew(e);
+    if (name == "owned" && !macros_.contains(name)) return ownedNew(e);
     const Builtin* b = builtinFor(name, callee.loc);
     // no `using`: it's a macro or another file's static
     if (b && !imported(b->package, callee.loc) &&
-        (macros_.count(name) || private_.count(name) || P_.cheaders.declares(name)))
+        (macros_.contains(name) || private_.contains(name) || P_.cheaders.declares(name)))
         b = nullptr;
     if (b && !b->sorter.empty()) {  // ours for a slice or array: a `sort` from a C header keeps its meaning
         const Type seq = e.kids.size() > 1 ? expr(*e.kids[1]) : Type{};
@@ -249,8 +249,8 @@ Type Sema::call(Expr& e) {
         err(callee.loc, b->refuse);
         return {};
     }
-    const bool macro = macros_.count(name) > 0;
-    if (!macro && private_.count(name)) {  // the C would find it: the files are one there
+    const bool macro = macros_.contains(name);
+    if (!macro && private_.contains(name)) {  // the C would find it: the files are one there
         looseArgs(e);
         err(callee.loc, "'" + name + "' is static in another file, so it is private to that file");
         return {};
@@ -271,8 +271,8 @@ Type Sema::call(Expr& e) {
                 return taken(known(m->second.fn->ret));
         }
     }
-    if (!macro && name.rfind("__builtin_", 0) != 0) noteMissing(callee.loc, name);
-    if (haveInclude_ || macros_.count(name) || name.rfind("__builtin_", 0) == 0 || lax() || P_.plainC) return {};
+    if (!macro && !name.starts_with("__builtin_")) noteMissing(callee.loc, name);
+    if (haveInclude_ || macros_.contains(name) || name.starts_with("__builtin_") || lax() || P_.plainC) return {};
     err(callee.loc, "undeclared function '" + name + "'");
     return {};
 }
@@ -287,7 +287,7 @@ Type Sema::sortCall(Expr& e, const Builtin& b, const Type& seq) {
         return typeOfKind(TK::Void);
     }
     if (elem.k == TK::Array || elem.k == TK::FuncPtr) err(e.loc, name + " cannot move elements of type '" + shown(elem) + "'");
-    else if (!elem.ptrlike() && elem.c.find("const ") != std::string::npos) err(e.kids[1]->loc, "cannot sort const elements");
+    else if (!elem.ptrlike() && elem.c.contains("const ")) err(e.kids[1]->loc, "cannot sort const elements");
     else checkConst(*e.kids[1]);
     if (seq.k == TK::Array) e.kids[1]->toSlice = true;
     if (b.comparator) comparator(*e.kids[2], elem);
@@ -362,7 +362,7 @@ Type Sema::adopt(Expr& e) {
         if (f->params.size() != 1 || f->params[0].mode != PMode::Value || !f->params[0].type.ptrlike())
             err(d.loc, "'" + name + "' must take one pointer: the one it frees");
         name = f->name;
-    } else if (!macros_.count(name) && !(haveInclude_ && headers()->funcs.count(name))) {
+    } else if (!macros_.contains(name) && !(haveInclude_ && headers()->funcs.contains(name))) {
         noteMissing(d.loc, name);
         if (!haveInclude_ && !lax()) err(d.loc, "undeclared function '" + name + "'");
     }
@@ -384,14 +384,14 @@ std::string Sema::deleterOf(const Expr& e) {
 }
 
 bool Sema::imported(const std::string& package, Loc at) const {
-    return (size_t)at.file < P_.imports.size() && P_.imports[(size_t)at.file].count(package);
+    return (size_t)at.file < P_.imports.size() && P_.imports[(size_t)at.file].contains(package);
 }
 
 // Each file says what it uses: a name of a package needs `using <package>` in the file that writes it. For an
 // automatic package (lib/core/auto.hn) it comes in anyway, with one warning per file.
 bool Sema::checkImport(const std::string& package, const std::string& name, Loc at) {
     if (package.empty() || imported(package, at)) return true;
-    if (P_.autoPackages.count(package) && (size_t)at.file < P_.imports.size()) {
+    if (P_.autoPackages.contains(package) && (size_t)at.file < P_.imports.size()) {
         P_.imports[(size_t)at.file].insert(package);
         warn(at, "'" + name + "' is from package <" + package + ">: hn added it, you can write `using <" + package + ">` in this file");
         return true;

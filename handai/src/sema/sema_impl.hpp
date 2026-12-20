@@ -70,7 +70,7 @@ private:
     void noteMissing(Loc l, const std::string& n) {
         if (P_.plainC || P_.cpp || lax()) return;
         if (const CDecls* h = headers())
-            if (h->declares(n) || h->funcMacros.count(n) || h->typedefs.count(n)) return;  // an `#include` already gives it
+            if (h->declares(n) || h->funcMacros.contains(n) || h->typedefs.contains(n)) return;  // an `#include` already gives it
         P_.missing.push_back({n, l});
     }
     // Standard typedef names (FILE, uint8_t) in a declared type: their header may be missing too.

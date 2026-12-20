@@ -19,8 +19,8 @@ bool usesC23(const std::vector<Source>& sources) {
         for (size_t i = 0; i < t.size(); i++) {
             const std::string& w = t[i].text;
             if (t[i].k == T::Directive) {
-                alignHeader |= w.find("<stdalign.h>") != std::string::npos;
-                threadHeader |= w.find("<threads.h>") != std::string::npos;
+                alignHeader |= w.contains("<stdalign.h>");
+                threadHeader |= w.contains("<threads.h>");
                 ownUnreachable |= directiveWord(w) == "define" && macroName(w) == "unreachable";
             } else if (w == "(") {
                 other |= text(i + 1) == "..." && text(i + 2) == ")";  // `f(...)`

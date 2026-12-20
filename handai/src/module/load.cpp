@@ -68,7 +68,7 @@ public:
         if (!package.empty())  // `#pragma hn` lines are declarations to us, not to the C compiler
             tokens.erase(std::remove_if(tokens.begin(), tokens.end(),
                                         [](const Token& t) {
-                                            return t.k == T::Directive && squeeze(t.text).rfind("#pragma hn ", 0) == 0;
+                                            return t.k == T::Directive && squeeze(t.text).starts_with("#pragma hn ");
                                         }),
                          tokens.end());
         for (const Token& t : tokens) {
@@ -80,7 +80,7 @@ public:
                     used = resolve(path.parent_path(), name, t.loc);
                 } else {
                     of = packageName(name);
-                    if (of.find('.') != std::string::npos)
+                    if (of.contains('.'))
                         throw CompileError{t.loc, "'" + name + "' is a C/C++ header: use #include <" + name + ">"};
                     used = findInLib(of + ".hn");
                     if (used.empty())
@@ -90,7 +90,7 @@ public:
                 if (loaded(used)) continue;
                 std::string source;
                 if (!readSource(used, source)) throw CompileError{t.loc, "cannot open " + used.generic_string()};
-                if (name[0] != '"' && !autoPackages.count(of))  // the automatic ones are in already
+                if (name[0] != '"' && !autoPackages.contains(of))  // the automatic ones are in already
                     for (const Builtin& b : declared(of)) builtins.push_back(b);
                 visit(used, source, of);
             }
@@ -108,10 +108,10 @@ public:
             claimed.insert(s.own.begin(), s.own.end());
             headerNames(s.tokens, s.dir, claimed, seen);
             for (size_t i = 0; i + 1 < s.tokens.size(); i++)
-                if (autoBare_.count(s.tokens[i].text) && s.tokens[i + 1].text == "(") written.insert(s.tokens[i].text);
+                if (autoBare_.contains(s.tokens[i].text) && s.tokens[i + 1].text == "(") written.insert(s.tokens[i].text);
         }
         for (const std::string& n : written)  // `write` of <unistd.h> stays C
-            if (!claimed.count(n) && headers.declares(n)) claimed.insert(n);
+            if (!claimed.contains(n) && headers.declares(n)) claimed.insert(n);
         if (claimed.empty()) return;
         SoftNames soft{autoBare_, {}};
         for (const std::string& n : claimed) soft.names.erase(n);
@@ -128,7 +128,7 @@ public:
         for (const Token& t : sources[id].tokens)
             if (t.k == T::Ident && t.loc.line == at.line)
                 for (const Builtin& b : builtins)
-                    if (b.bare && b.name == t.text && !imports[id].count(b.package))
+                    if (b.bare && b.name == t.text && !imports[id].contains(b.package))
                         return " ('" + b.name + "' is from <" + b.package + ">: add `using <" + b.package + ">` to this file)";
         return "";
     }
@@ -187,8 +187,8 @@ private:
             try {
                 const std::vector<Token> inside = lex(source);
                 for (const Token& h : inside) {
-                    if (h.k == T::Ident && autoBare_.count(h.text)) found.insert(h.text);
-                    if (h.k == T::Directive && directiveWord(h.text) == "define" && autoBare_.count(macroName(h.text)))
+                    if (h.k == T::Ident && autoBare_.contains(h.text)) found.insert(h.text);
+                    if (h.k == T::Directive && directiveWord(h.text) == "define" && autoBare_.contains(macroName(h.text)))
                         found.insert(macroName(h.text));
                 }
                 headerNames(inside, header.parent_path(), found, seen);
@@ -342,7 +342,7 @@ Program load(const std::string& root, const std::string& source, std::vector<std
         const size_t a = d.text.find('"'), b = a == std::string::npos ? a : d.text.find('"', a + 1);
         if (!all.cpp || b == std::string::npos || directiveWord(d.text) != "include" || cppHeader(d.text)) continue;
         std::string inside;
-        if (readFile(rootDir / d.text.substr(a + 1, b - a - 1), inside) && inside.find("__cplusplus") == std::string::npos)
+        if (readFile(rootDir / d.text.substr(a + 1, b - a - 1), inside) && !inside.contains("__cplusplus"))
             all.plainIncludes.insert(d.text);
     }
     all.builtins = std::move(loader.builtins);

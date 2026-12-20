@@ -25,7 +25,7 @@ void Emitter::parFor(const Stmt& s) {
     d.stmt(*s.body);
     Walk c;
     c.onExpr = [&](const Expr& e, const Expr*) {
-        if (e.k == EK::Ident && e.var && !e.var->isGlobal && !own.count(e.var) && seen.insert(e.var).second)
+        if (e.k == EK::Ident && e.var && !e.var->isGlobal && !own.contains(e.var) && seen.insert(e.var).second)
             caps.push_back(e.var);
     };
     c.stmt(*s.body);

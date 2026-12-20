@@ -158,7 +158,7 @@ std::vector<Token> scan(const std::string& s, const BareNames& bare, const std::
             push(T::Directive, txt, st);
             if (directiveWord(txt, 0) == "define") {  // `#define print(x) ..`: the program's own
                 const std::string name = macroName(txt);
-                if (soft.count(name) && own.insert(name).second && readAsText.count(name)) rescan = true;
+                if (soft.contains(name) && own.insert(name).second && readAsText.contains(name)) rescan = true;
             }
             if (isIfZero(txt)) {  // the dead branch need not even be C: jump to its #else/#elif/#endif
                 int depth = 0;
@@ -171,7 +171,7 @@ std::vector<Token> scan(const std::string& s, const BareNames& bare, const std::
                         const std::string d = directiveWord(s, k);
                         if (d == "if" || d == "ifdef" || d == "ifndef") depth++;
                         else if (d == "endif" && depth) depth--;
-                        else if (!depth && (d == "endif" || d == "else" || d.rfind("elif", 0) == 0)) break;
+                        else if (!depth && (d == "endif" || d == "else" || d.starts_with("elif"))) break;
                     }
                     while (i < n && s[i] != '\n') i++;
                 }
@@ -264,7 +264,7 @@ std::vector<Token> scan(const std::string& s, const BareNames& bare, const std::
             }
             const bool first = bol;
             push(T::Ident, id, st);
-            if (textNames.count(id)) {
+            if (textNames.contains(id)) {
                 static const Token none;  // the name is the first thing in the file
                 const Token& prev = out.size() > 1 ? out[out.size() - 2] : none;
                 const std::string& p = prev.text;
@@ -274,10 +274,10 @@ std::vector<Token> scan(const std::string& s, const BareNames& bare, const std::
                 bool pointer = prev.k == T::Punct && p == "*";
                 if ((afterWord && (!first || typeWord)) || pointer) {  // `void print(...)`, `Fn print`, `(*print)`
                     own.insert(id);
-                    if (readAsText.count(id)) rescan = true;
-                } else if (!own.count(id) && (first || p == "{" || p == "}" || p == ";" || p == ")" || p == ":" ||
+                    if (readAsText.contains(id)) rescan = true;
+                } else if (!own.contains(id) && (first || p == "{" || p == "}" || p == ";" || p == ")" || p == ":" ||
                                               p == "else" || p == "do" || p == "defer")) {
-                    if (imported.count(id)) {
+                    if (imported.contains(id)) {
                         bareText(id);
                     } else {  // automatic: what is not text is left as written
                         const size_t tokens = out.size(), pos = i;

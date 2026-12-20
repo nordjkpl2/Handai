@@ -11,6 +11,7 @@
 #include <sys/wait.h>
 #endif
 
+#include "../common/diag.hpp"
 #include "../common/files.hpp"
 #include "compile.hpp"
 #include <iostream>
@@ -92,8 +93,9 @@ std::string quoteArg(const std::string& a) {
 }
 
 // Runs `cmd` with no output. On Windows straight through CreateProcess: cmd.exe costs ~45 ms a call.
-// A .bat/.cmd compiler needs cmd.exe, so it keeps the shell.
-void runQuiet(const std::string& cmd) {
+// A .bat/.cmd compiler needs cmd.exe, so it keeps the shell. `cmd` starts with compiler() (CC, unquoted, may hold
+// spaces): a caller that runs cppCompiler() must pass the program to test.
+int runQuiet(const std::string& cmd) {
 #ifdef _WIN32
     const std::string cc = compiler();
     const std::string ext = cc.size() > 4 ? cc.substr(cc.size() - 4) : "";
@@ -109,16 +111,18 @@ void runQuiet(const std::string& cmd) {
         std::string line = cmd;  // CreateProcessA may write into it
         if (CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) {
             WaitForSingleObject(pi.hProcess, INFINITE);
+            DWORD rc = 1;
+            GetExitCodeProcess(pi.hProcess, &rc);
             CloseHandle(pi.hProcess);
             CloseHandle(pi.hThread);
             CloseHandle(nul);
-            return;
+            return (int)rc;
         }
         CloseHandle(nul);
     }
-    shell(cmd + " >NUL 2>NUL");
+    return shell(cmd + " >NUL 2>NUL");
 #else
-    shell(cmd + " >/dev/null 2>/dev/null");
+    return shell(cmd + " >/dev/null 2>/dev/null");
 #endif
 }
 
@@ -160,16 +164,16 @@ std::string compileCommand(const std::vector<std::string>& cfiles, const std::st
     std::string flags;
     std::string cFlags, cxxFlags;  // a -std= goes to its own language
     for (const std::string& f : extra.flags) {
-        if (f.rfind("-O", 0) == 0) optimise = false;
-        if (f.rfind("-g", 0) == 0 && f != "-g0") strip = false;
-        if (f.rfind("-W", 0) == 0 && f.rfind("-Wl,", 0) != 0) quiet = false;
-        const bool std = f.rfind("-std=", 0) == 0, ofCpp = std && f.find("++") != std::string::npos;
+        if (f.starts_with("-O")) optimise = false;
+        if (f.starts_with("-g") && f != "-g0") strip = false;
+        if (f.starts_with("-W") && !f.starts_with("-Wl,")) quiet = false;
+        const bool std = f.starts_with("-std="), ofCpp = std && f.contains("++");
         if (!std || !ofCpp) cFlags += " " + quoteArg(f);
         if (!std || ofCpp) cxxFlags += " " + quoteArg(f);
         flags += " " + quoteArg(f);
     }
     if (extra.c23 && !standardChosen(extra.flags)) flags = " -std=gnu2x" + flags;
-    if (cxxFlags.find("-std=") == std::string::npos) cxxFlags = " -std=c++26" + cxxFlags;  // standard C++ for any compiler; hn emits no GNU-only C++
+    if (!cxxFlags.contains("-std=")) cxxFlags = " -std=c++26" + cxxFlags;  // standard C++ for any compiler; hn emits no GNU-only C++
     std::string userLibs;
     for (const std::string& l : extra.libs) userLibs += " " + quoteArg(l);
     std::string files, first;  // `first`: what must be compiled before the one command
@@ -193,7 +197,7 @@ std::string compileCommand(const std::vector<std::string>& cfiles, const std::st
     const std::string cc = cxx ? cppCompiler() : compiler();
     // Unreachable code in a program of .hn only is a warning, not an error: it is valid C. Not with .c files in the
     // command: those are compiled as written. `-w` would silence it, hence -Wno-everything; gcc ignores it, keeps -w.
-    const bool reach = !source.empty() && cfiles.size() == 1 && cc.find("clang") != std::string::npos;
+    const bool reach = !source.empty() && cfiles.size() == 1 && cc.contains("clang");
     std::string warnings = quiet ? (reach ? " -Wno-everything" : " -w") : "";
     // Not the loop that leaves on its first turn (`for (..) return x;`): ordinary C for "the first one".
     // Both go before the user's flags, which can turn them off or back on.
@@ -203,7 +207,8 @@ std::string compileCommand(const std::vector<std::string>& cfiles, const std::st
            " -o " + quoteArg(exe) + files + userLibs + libs;
 }
 
-std::string preprocess(const std::string& probe, const std::vector<std::string>& dirs, const std::vector<std::string>& flags) {
+std::string preprocess(const std::string& probe, const std::vector<std::string>& dirs, const std::vector<std::string>& flags,
+                       bool must) {
     std::error_code ec;
     const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
     const fs::path stem = fs::temp_directory_path(ec) /
@@ -216,18 +221,20 @@ std::string preprocess(const std::string& probe, const std::vector<std::string>&
     for (const std::string& d : dirs) cmd += " -iquote " + quoteArg(d.empty() ? std::string(".") : d);
     for (const std::string& f : flags) cmd += " " + quoteArg(f);
     cmd += " " + quoteArg(in.string()) + " -o " + quoteArg(out.string());
-    runQuiet(cmd);
+    const bool failed = runQuiet(cmd) != 0;
+    if (failed && must) shell(cmd);  // again, so the user sees what the C compiler said
     std::string text;
     readFile(out, text);
     fs::remove(in, ec);
     fs::remove(out, ec);
+    if (failed && must) throw CompileError{{}, "the C preprocessor could not read the headers (" + compiler() + " -E, above)"};
     return text;
 }
 
 bool standardChosen(const std::vector<std::string>& flags) {
     for (const std::string& f : flags)
-        if (f.rfind("-std=", 0) == 0) return true;
-    return compiler().find("-std=") != std::string::npos;
+        if (f.starts_with("-std=")) return true;
+    return compiler().contains("-std=");
 }
 
 std::string runCommand(const std::string& exe, const std::vector<std::string>& args) {
@@ -297,7 +304,7 @@ std::string cmakeCommand() {
     const std::string cache = dir + "/CMakeCache.txt";
     std::string text;
     const bool configured = readFile(cache, text);
-    if (configured && text.find("CMAKE_PROJECT_INCLUDE:") != std::string::npos && text.find(layer) != std::string::npos) return build;
+    if (configured && text.contains("CMAKE_PROJECT_INCLUDE:") && text.contains(layer)) return build;
     std::string configure = "cmake -S . -B " + quoteArg(dir) + " " + quoteArg("-DCMAKE_PROJECT_INCLUDE=" + layer);
     if (!configured) {
         configure += " -DCMAKE_BUILD_TYPE=Release";

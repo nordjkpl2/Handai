@@ -40,7 +40,7 @@ private:
 
     static bool shared(const Effects& a, const Effects& b) {
         for (const VarInfo* v : a.writes)
-            if (b.reads.count(v) || b.writes.count(v)) return true;
+            if (b.reads.contains(v) || b.writes.contains(v)) return true;
         return false;
     }
 

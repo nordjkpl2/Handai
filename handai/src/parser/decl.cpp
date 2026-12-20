@@ -8,6 +8,7 @@ namespace hn {
 
 StmtP Parser::parseDecl(bool inFor, std::vector<std::string>* wordsIn, bool isStatic, bool isExtern) {
     Loc loc = cur().loc;
+    const size_t from = p_;
     std::vector<std::string> words = wordsIn ? *wordsIn : typeWords();
     const bool isAuto = sawAuto_, isConstexpr = sawConstexpr_;
     sawAuto_ = sawConstexpr_ = false;
@@ -34,7 +35,7 @@ StmtP Parser::parseDecl(bool inFor, std::vector<std::string>* wordsIn, bool isSt
     do {
         int ptr = pointers();
         sharedSlices_ = shared;
-        if (isAuto && std::all_of(words.begin(), words.end(), [](const std::string& w) { return kQualWords.count(w) > 0; }))
+        if (isAuto && std::all_of(words.begin(), words.end(), [](const std::string& w) { return kQualWords.contains(w); }))
             ptr = 0;  // `auto *p = &v`: the pointer comes from the value
         const std::string pq = ptr ? ptrQual_ : "";
         Loc nloc = cur().loc;
@@ -45,11 +46,21 @@ StmtP Parser::parseDecl(bool inFor, std::vector<std::string>* wordsIn, bool isSt
         d->loc = nloc;
         d->attrs = trailingAttrs();
         if (cpp_ && !cur().nl && (isP("(") || isP("{"))) d->e = cppArgs(mk(EK::Raw, nloc, ""));  // `T x(a, b)`
+        if (isP("(") && blockDepth_ > 0 && !wordsIn && group->stmts.empty()) {
+            // `extern void abort(void);` in a body: a prototype, kept for the C compiler as written
+            while (!isP(";") && cur().k != T::Eof && !cur().nl) p_++;
+            auto raw = mkS(SK::Directive, loc);
+            raw->name = std::string(isStatic ? "static " : isExtern ? "extern " : "");
+            for (size_t i = from; i < p_; i++) raw->name += t_[i].text + " ";
+            raw->name += ";";
+            acceptP(";");
+            return raw;
+        }
         if (isP("(")) fail("nested function declarations are not supported");
         d->isStatic = isStatic;
         d->isExtern = isExtern;
         // the variable itself is const: `const int x`, `char* const p`; not `const char* p`
-        d->isConst = ptr ? pq.find("const") != std::string::npos
+        d->isConst = ptr ? pq.contains("const")
                          : std::find(words.begin(), words.end(), "const") != words.end();
         if (ty.k == TK::Unknown && !(ty.c.empty() || ty.c == "const" || ty.c == "volatile" || ty.c == "const volatile"))
             fail("expected a type");
@@ -98,9 +109,9 @@ StmtP Parser::parseTypedef() {
         for (const std::string& w : words) all += " " + w;
         std::set<std::string> active;  // a macro type, `vector(8, short)`, says what it is once expanded
         for (const std::string& w : words)
-            if (w.rfind("typeof#", 0) == 0) all += " " + expand(typeofs_[w].c, active, 0);
+            if (w.starts_with("typeof#")) all += " " + expand(typeofs_[w].c, active, 0);
         // vectors, and aliases of a type only C understands (`typedef unsigned __int128 u128`)
-        if (all.find("vector_size") != std::string::npos || all.find("ext_vector_type") != std::string::npos ||
+        if (all.contains("vector_size") || all.contains("ext_vector_type") ||
             arithOpaque(ty)) {
             declareArithType(s->name);
             declareType(s->name, TK::Other, s->name, false);

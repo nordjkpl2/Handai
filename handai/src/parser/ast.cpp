@@ -16,7 +16,7 @@ struct TypeEntry {
 
 // Std typedef names we know without reading headers, plus the program's own types.
 // Header ones are marked `tag`: only a type where a declarator can follow, so C code can still use them as var names.
-std::map<std::string, TypeEntry> baseTypes() {
+const std::map<std::string, TypeEntry>& baseTypes() {
     static const std::map<std::string, TypeEntry> m = [] {
         std::map<std::string, TypeEntry> r;
         const std::pair<const char*, TK> base[] = {
@@ -24,7 +24,7 @@ std::map<std::string, TypeEntry> baseTypes() {
             {"intptr_t", TK::LLong},    {"uint64_t", TK::ULLong},   {"uint32_t", TK::UInt},   {"uint16_t", TK::UShort},
             {"uint8_t", TK::UChar},     {"int64_t", TK::LLong},     {"int32_t", TK::Int},     {"int16_t", TK::Short},
             {"int8_t", TK::SChar},      {"intmax_t", TK::LLong},    {"uintmax_t", TK::ULLong}, {"time_t", TK::LLong},
-            {"clock_t", TK::Long},      {"off_t", TK::LLong},       {"wchar_t", TK::Int},     {"bool", TK::Bool},
+            {"clock_t", TK::Long},      {"off_t", TK::Other},       {"wchar_t", TK::Other},     {"bool", TK::Bool},
             {"sig_atomic_t", TK::Int},  {"pid_t", TK::Int},         {"errno_t", TK::Int},     {"FILE", TK::Other},
             {"va_list", TK::Other},     {"jmp_buf", TK::Other},     {"fpos_t", TK::Other},    {"div_t", TK::Other},
             {"ldiv_t", TK::Other},      {"lldiv_t", TK::Other},     {"mbstate_t", TK::Other}, {"max_align_t", TK::Other},
@@ -33,7 +33,7 @@ std::map<std::string, TypeEntry> baseTypes() {
             // compiler-predefined type macros (gcc/clang): no header needed
             {"__SIZE_TYPE__", TK::ULLong}, {"__PTRDIFF_TYPE__", TK::LLong}, {"__INTPTR_TYPE__", TK::LLong},
             {"__UINTPTR_TYPE__", TK::ULLong}, {"__INTMAX_TYPE__", TK::LLong}, {"__UINTMAX_TYPE__", TK::ULLong},
-            {"__WCHAR_TYPE__", TK::Int}, {"__WINT_TYPE__", TK::UInt}, {"__CHAR16_TYPE__", TK::UShort},
+            {"__WCHAR_TYPE__", TK::Other}, {"__WINT_TYPE__", TK::Other}, {"__CHAR16_TYPE__", TK::UShort},
             {"__CHAR32_TYPE__", TK::UInt}, {"__INT8_TYPE__", TK::SChar}, {"__UINT8_TYPE__", TK::UChar},
             {"__INT16_TYPE__", TK::Short}, {"__UINT16_TYPE__", TK::UShort}, {"__INT32_TYPE__", TK::Int},
             {"__UINT32_TYPE__", TK::UInt}, {"__INT64_TYPE__", TK::LLong}, {"__UINT64_TYPE__", TK::ULLong},
@@ -88,24 +88,24 @@ bool variantHasPayload(const std::string& name) {
     return it != variants().end() && it->second.second;
 }
 void declareQualMacro(const std::string& name) { qualMacros().insert(name); }
-bool isQualMacro(const std::string& name) { return qualMacros().count(name) != 0; }
+bool isQualMacro(const std::string& name) { return qualMacros().contains(name); }
 void declareArithType(const std::string& name) { arithNames().insert(name); }
 bool arithOpaque(const Type& t) {
     if (t.k != TK::Other) return false;
+    if (arithNames().contains(t.c)) return true;  // a vector macro type: `vector(8,unsigned int)`
     std::string word;
     for (size_t i = 0; i <= t.c.size(); i++) {
         if (i < t.c.size() && t.c[i] != ' ') { word += t.c[i]; continue; }
-        if (arithNames().count(word) || word.rfind("_BitInt(", 0) == 0) return true;
+        if (arithNames().contains(word) || word.starts_with("_BitInt(")) return true;
         word.clear();
     }
     return false;
 }
 
-bool isKnownTypedef(const std::string& name) { return registry().count(name) != 0; }
+bool isKnownTypedef(const std::string& name) { return registry().contains(name); }
 bool isStdTypedef(const std::string& name) {  // a standard header's (size_t, FILE), not a short name like u8
-    static const std::map<std::string, TypeEntry> base = baseTypes();
-    auto it = base.find(name);
-    return it != base.end() && it->second.spelling == name;
+    auto it = baseTypes().find(name);
+    return it != baseTypes().end() && it->second.spelling == name;
 }
 bool isTagName(const std::string& name) {
     auto it = registry().find(name);
@@ -155,19 +155,19 @@ Type classify(const std::vector<std::string>& words, int ptr) {
         // _Alignas(..), __attribute__((..)): kept as written. Not `std::function<int()>`, which is the type
         if (paren != std::string::npos && w.find('<') > paren) {
             t.c += (t.c.empty() ? "" : " ") + w;
-            if (w.rfind("_BitInt(", 0) == 0) other = true;  // an integer only C knows the rules of
+            if (w.starts_with("_BitInt(")) other = true;  // an integer only C knows the rules of
             continue;
         }
         bool afterKeyword = prev == "struct" || prev == "union" || prev == "enum";
         std::string spelled = w;
-        if (!afterKeyword && !quals.count(w) && !isQualMacro(w)) {
+        if (!afterKeyword && !quals.contains(w) && !isQualMacro(w)) {
             auto it = registry().find(w);
             if (it != registry().end()) spelled = it->second.spelling;
         }
         t.c += (t.c.empty() ? "" : " ") + spelled;
         prev = w;
 
-        if (quals.count(w) || isQualMacro(w)) continue;
+        if (quals.contains(w) || isQualMacro(w)) continue;
         if (afterKeyword) { other = true; continue; }
         if (w == "long") nlong++;
         else if (w == "unsigned") uns = true;

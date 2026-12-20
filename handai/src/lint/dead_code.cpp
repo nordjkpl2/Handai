@@ -34,8 +34,8 @@ private:
     }
 
     bool tracked(const VarInfo* v) const {
-        return v && !v->isGlobal && !v->isStatic && !v->byRef() && !v->ref && !addr_.count(v) &&
-               v->type.c.find("volatile") == std::string::npos && v->type.quals.find("volatile") == std::string::npos;
+        return v && !v->isGlobal && !v->isStatic && !v->byRef() && !v->ref && !addr_.contains(v) &&
+               !v->type.c.contains("volatile") && !v->type.quals.contains("volatile");
     }
     const VarInfo* intVar(const Expr& e) const {
         return e.k == EK::Ident && tracked(e.var) && e.var->type.integral() && e.var->type.k != TK::Bool ? e.var : nullptr;
@@ -121,7 +121,7 @@ private:
     }
 
     void note(const VarInfo* p, int line, bool used) {
-        if (!st_.nn.count(p)) st_.nn[p] = {line, used};  // the first reason stays
+        if (!st_.nn.contains(p)) st_.nn[p] = {line, used};  // the first reason stays
     }
 
     void refine(const VarInfo* v, const std::string& op, long long k) {

@@ -8,6 +8,16 @@ bench/
 .cache/
 build/
 .build
+build2/
+.build2
+build3/
+.build3
+build4/
+.build4
+build5/
+.build5
+build6/
+.build6
 .private
 .cache
 compile_commands.json

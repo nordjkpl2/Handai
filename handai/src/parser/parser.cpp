@@ -46,7 +46,7 @@ void Parser::expectP(const char* s) {
 }
 
 std::string Parser::expectIdent(const char* what) {
-    if (cur().k != T::Ident || kKeywords.count(cur().text)) fail(std::string("expected ") + what);
+    if (cur().k != T::Ident || kKeywords.contains(cur().text)) fail(std::string("expected ") + what);
     return t_[p_++].text;
 }
 
@@ -56,7 +56,7 @@ std::string Parser::expectIdent(const char* what) {
 bool Parser::atStmtEnd() const {
     static const std::set<std::string> kStarts = {"return", "else", "break", "continue", "goto", "if",
                                                   "for", "while", "do", "switch", "case", "default"};
-    return isP(";") || cur().nl || isP("}") || cur().k == T::Eof || (cur().k == T::Ident && kStarts.count(cur().text));
+    return isP(";") || cur().nl || isP("}") || cur().k == T::Eof || (cur().k == T::Ident && kStarts.contains(cur().text));
 }
 
 void Parser::endStmt() {

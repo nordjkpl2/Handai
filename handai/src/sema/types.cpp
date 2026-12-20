@@ -185,7 +185,7 @@ const Stmt* Sema::member(const Stmt& s, const std::string& name) {  // looks ins
 }
 
 Type Sema::intLiteral(const std::string& s) {
-    if (s.find("wb") != std::string::npos || s.find("WB") != std::string::npos) return {};  // C23 _BitInt: width unknown here
+    if (s.contains("wb") || s.contains("WB")) return {};  // C23 _BitInt: width unknown here
     std::string suf;
     for (size_t i = s.size(); i-- > 0 && (s[i] == 'u' || s[i] == 'U' || s[i] == 'l' || s[i] == 'L');) suf += s[i];
     bool u = suf.find_first_of("uU") != std::string::npos;

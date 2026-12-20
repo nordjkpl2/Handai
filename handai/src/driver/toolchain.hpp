@@ -26,7 +26,8 @@ std::string compileCommand(const std::vector<std::string>& cfiles, const std::st
 
 // What `cc -E -dD` says about the C text `probe`, with the user's flags and "x.h" looked for in `dirs`. Whatever
 // came out is returned, also when a header was not found: this only teaches hn names, the real compile reports.
-std::string preprocess(const std::string& probe, const std::vector<std::string>& dirs, const std::vector<std::string>& flags);
+std::string preprocess(const std::string& probe, const std::vector<std::string>& dirs, const std::vector<std::string>& flags,
+                       bool must = false);  // must: a failure is a CompileError, else an empty text
 
 bool standardChosen(const std::vector<std::string>& flags);  // a -std= among them or in $CC
 

@@ -141,7 +141,7 @@ void pruneLibraries(std::vector<Program>& parts, const std::vector<std::string>&
     std::vector<bool> used(parts.size(), false);  // a library file that contributes something
     for (size_t i = 0; i < parts.size(); i++) {
         for (const Directive& d : parts[i].directives)
-            if (!package[i].empty() && directiveWord(d.text) == "define" && wanted.count(macroName(d.text))) used[i] = true;
+            if (!package[i].empty() && directiveWord(d.text) == "define" && wanted.contains(macroName(d.text))) used[i] = true;
     }
 
     auto keep = [&](Item& it) {
@@ -151,9 +151,9 @@ void pruneLibraries(std::vector<Program>& parts, const std::vector<std::string>&
         if (it.f) mentions(*it.f, more);
         else mentions(*it.s, more);
         for (const std::string& n : more)
-            if (mine.count(n) && provided.count(n)) {
+            if (mine.contains(n) && provided.contains(n)) {
                 const Loc at = it.f ? it.f->loc : it.s->loc;
-                const bool own = it.f ? it.f->name == n : defines(*it.s).count(n) > 0;
+                const bool own = it.f ? it.f->name == n : defines(*it.s).contains(n);
                 if (!own)
                     throw CompileError{at, "'" + n + "' is defined both by your program and by <" + package[it.part] +
                                                ">, which uses it: rename yours"};
@@ -169,13 +169,13 @@ void pruneLibraries(std::vector<Program>& parts, const std::vector<std::string>&
             if (it.f && !it.f->method.empty()) {  // `x.name()`: the method of a struct that is itself kept
                 Names owner;
                 words(it.f->owner, owner);
-                need = wanted.count(it.f->method) || wanted.count(it.f->name);
+                need = wanted.contains(it.f->method) || wanted.contains(it.f->name);
                 need = need && std::all_of(owner.begin(), owner.end(), [&](const std::string& w) { return wanted.count(w); });
             } else if (it.f) {
-                need = wanted.count(it.f->name) && !mine.count(it.f->name);
+                need = wanted.contains(it.f->name) && !mine.contains(it.f->name);
             } else {
                 const Names d = defines(*it.s);
-                for (const std::string& n : d) need |= wanted.count(n) && !mine.count(n);
+                for (const std::string& n : d) need |= wanted.contains(n) && !mine.contains(n);
                 // nameless (a pragma, a macro line, a static assert): goes with its file
                 if (d.empty()) need = used[it.part];
             }
@@ -194,12 +194,12 @@ void pruneLibraries(std::vector<Program>& parts, const std::vector<std::string>&
         Program& p = parts[i];
         std::vector<Func> funcs;
         std::vector<bool> keepFunc;
-        for (const Func& f : p.funcs) keepFunc.push_back(f.fromHeader || kept.count(&f));
+        for (const Func& f : p.funcs) keepFunc.push_back(f.fromHeader || kept.contains(&f));
         for (size_t k = 0; k < p.funcs.size(); k++)
             if (keepFunc[k]) funcs.push_back(std::move(p.funcs[k]));
         p.funcs = std::move(funcs);
         for (auto* list : {&p.types, &p.globals})
-            list->erase(std::remove_if(list->begin(), list->end(), [&](const StmtP& s) { return !kept.count(s.get()); }),
+            list->erase(std::remove_if(list->begin(), list->end(), [&](const StmtP& s) { return !kept.contains(s.get()); }),
                         list->end());
         if (!used[i]) {  // nothing of this file is used: not even its #include lines
             p.directives.clear();

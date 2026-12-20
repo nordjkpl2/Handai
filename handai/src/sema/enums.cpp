@@ -136,7 +136,7 @@ bool Sema::dataSwitch(Stmt& s) {
     s.body->stmts = std::move(out);
     if (!hasDefault)
         for (auto& v : de.variants)
-            if (!covered.count(v.name)) err(s.loc, "this switch does not handle '" + v.name + "' of '" + tag + "'; add it or a default");
+            if (!covered.contains(v.name)) err(s.loc, "this switch does not handle '" + v.name + "' of '" + tag + "'; add it or a default");
     s.e = memberOf(s.e->loc, std::move(s.e), "tag");
     return false;
 }

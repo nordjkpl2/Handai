@@ -33,7 +33,7 @@ std::string Emitter::run(const std::string& src) {
         types[seg] = o_.str();
         o_.str("");
         for (auto& f : P_.funcs) {  // forward declarations: definition order is free
-            if (f.seg != seg || f.fromHeader || (f.unprototyped && defined_.count(f.name))) continue;  // `int f();` before f itself
+            if (f.seg != seg || f.fromHeader || (f.unprototyped && defined_.contains(f.name))) continue;  // `int f();` before f itself
             macros(f.macros);
             o_ << f.guard << proto(f) << f.attrs << ";\n" << f.endif;
         }
@@ -79,10 +79,10 @@ std::string Emitter::run(const std::string& src) {
     int depth = 0;
     for (auto& d : P_.directives) {
         const std::string w = squeeze(d.text);
-        if (w.rfind("#if", 0) == 0) depth++;
-        else if (w.rfind("#endif", 0) == 0) depth--;
-        else if (!depth && !d.seg && (w.rfind("#define _", 0) == 0 || w.rfind("#define NOMINMAX", 0) == 0 ||
-                            w.rfind("#define WIN32_LEAN_AND_MEAN", 0) == 0)) {
+        if (w.starts_with("#if")) depth++;
+        else if (w.starts_with("#endif")) depth--;
+        else if (!depth && !d.seg && (w.starts_with("#define _") || w.starts_with("#define NOMINMAX") ||
+                            w.starts_with("#define WIN32_LEAN_AND_MEAN"))) {
             h << d.text << "\n";
             hoisted.insert(&d);
         }
@@ -97,15 +97,15 @@ std::string Emitter::run(const std::string& src) {
     if (unchecked_) h << "#define HN_UNCHECKED\n";
     std::set<std::string> copied;  // two names may share their C
     for (const Builtin& b : P_.builtins)  // in the order the package declares them
-        if (P_.usedBuiltins.count(&b) && copied.insert(b.support).second) h << b.support;
+        if (P_.usedBuiltins.contains(&b) && copied.insert(b.support).second) h << b.support;
     if (usesSlice_) h << featureSupport("slice", {1, 1});
     if (P_.usesOwned) h << featureSupport("owned", {1, 1});
     if (P_.usesAny) h << featureSupport("any", {1, 1});
     if (P_.usesPar) h << featureSupport("par", {1, 1});
     if (P_.usesArena) h << featureSupport("arena", {1, 1});
     for (auto& d : P_.directives) {
-        if (d.seg || hoisted.count(&d)) continue;
-        if (P_.linksC && P_.plainIncludes.count(d.text)) h << "extern \"C\" {\n" << d.text << "\n}\n";
+        if (d.seg || hoisted.contains(&d)) continue;
+        if (P_.linksC && P_.plainIncludes.contains(d.text)) h << "extern \"C\" {\n" << d.text << "\n}\n";
         else h << d.text << "\n";
     }
     for (const std::string& i : bodyIncludes_) h << i << "\n";
@@ -119,7 +119,7 @@ std::string Emitter::run(const std::string& src) {
 void Emitter::directives(int seg) {
     for (auto& d : P_.directives) {
         if (d.seg != seg) continue;
-        if (P_.linksC && P_.plainIncludes.count(d.text)) o_ << "extern \"C\" {\n" << d.text << "\n}\n";
+        if (P_.linksC && P_.plainIncludes.contains(d.text)) o_ << "extern \"C\" {\n" << d.text << "\n}\n";
         else o_ << d.text << "\n";
     }
 }
@@ -139,7 +139,7 @@ void Emitter::macros(const std::shared_ptr<const MacroState>& want) {
         auto it = from.find(name);
         if (it != from.end() && it->second == line) continue;
         if (it == from.end()) o_ << "#undef " << name << "\n";
-        if (squeeze(line).rfind("#define", 0) == 0) o_ << line << "\n";
+        if (squeeze(line).starts_with("#define")) o_ << line << "\n";
     }
     macros_ = want;
 }
@@ -204,7 +204,7 @@ std::string Emitter::ownNew(const Type& elem, const std::string& value, const st
     std::string word;
     for (size_t i = 0; i <= key.size(); i++) {
         if (i < key.size() && (std::isalnum((unsigned char)key[i]) || key[i] == '_')) { word += key[i]; continue; }
-        if (localTypes_.count(word))
+        if (localTypes_.contains(word))
             return "({ " + declarator(elem, "hn_v") + " = " + value + "; " + declarator(elem, "*hn_p") + " = " + alloc("&" + arena) +
                    "; *hn_p = hn_v; hn_p; })";
         word.clear();

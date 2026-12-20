@@ -26,6 +26,7 @@
 #endif
 
 #include "../common/files.hpp"
+#include "../common/diag.hpp"
 #include "compile.hpp"
 #include "hn_include.hpp"
 #include "options.hpp"
@@ -133,7 +134,12 @@ int main(int argc, char** argv) {
     if (!o.in.empty()) {
         // When hn itself runs the C compiler, `#line` makes its errors point at the .hn source. The C that the
         // user keeps (`out`, `direct`, `-o file.c`) stays clean.
-        if (!compileHn(o.in, source, o.unchecked, o.run || (o.build && !onlyC), o.defines, o.flags, linksC, o.strict, o.emitCpp, c, needs, header || hnIncluded ? &h : nullptr)) return 1;
+        try {  // the headers are read lazily, so their failure can come from any stage
+            if (!compileHn(o.in, source, o.unchecked, o.run || (o.build && !onlyC), o.defines, o.flags, linksC, o.strict, o.emitCpp, c, needs, header || hnIncluded ? &h : nullptr)) return 1;
+        } catch (const CompileError& e) {
+            std::cerr << o.in << ": " << e.msg << "\n";
+            return 1;
+        }
     }
     std::vector<std::string> csources = o.cfiles;  // what the C compiler gets: copies where the include was replaced
     if (hnIncluded) {

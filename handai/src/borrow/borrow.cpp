@@ -230,7 +230,7 @@ void Borrow::walkBody(Func& f) {
             if (report_) addUnique(f.owns, p.var);
             const Stmt* last = lastUse(p.var, 0);
             scopes_.back().lastUse[p.var] = last;
-            if (!last && !pinnedOf_[fn_].count(p.var)) {  // never used: free on entry
+            if (!last && !pinnedOf_[fn_].contains(p.var)) {  // never used: free on entry
                 if (report_) addUnique(f.dropStart, p.var);
                 s_.v[p.var].dropped = true;
             }

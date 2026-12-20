@@ -58,7 +58,7 @@ void Sema::initList(Expr& l, const Type& target) {
     }
     if (target.k == TK::Owned) err(l.loc, "an owned<T> is made with owned(value)");
     const Stmt* st = target.k == TK::Other ? structOf(target) : nullptr;
-    if (st && lenient_.count(st)) st = nullptr;
+    if (st && lenient_.contains(st)) st = nullptr;
     bool directives = false;  // `#embed`, `#ifdef`: how many values there are is up to the C compiler
     for (auto& kid : l.kids) directives |= kid->k == EK::Directive;
     if (directives) st = nullptr;

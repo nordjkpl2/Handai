@@ -11,7 +11,7 @@ void Borrow::assignPlace(const Place& p, bool through, const Expr* value, Held h
     if (Held* old = heldAt(p)) {
         for (int id : old->objs) {
             Obj& o = s_.o[id];
-            if (o.life != Life::Live || o.escaped || o.absent || o.told || info_[(size_t)id].symbolic || h.objs.count(id) ||
+            if (o.life != Life::Live || o.escaped || o.absent || o.told || info_[(size_t)id].symbolic || h.objs.contains(id) ||
                 heldElsewhere(id, p) || (value && mentions(*value, {p.first})))
                 continue;
             hwarn(l, "'" + named(p) + "' still holds the memory allocated at " + ln(info_[(size_t)id].at) +
@@ -32,7 +32,7 @@ void Borrow::assignPlace(const Place& p, bool through, const Expr* value, Held h
     forget(p);
     h.given = Given::Yes;
     h.unknown |= h.objs.empty() && !h.null && h.notHeap.empty();
-    const bool element = p.second.find('\1') != std::string::npos;  // only followed to catch uses after free
+    const bool element = p.second.contains('\1');  // only followed to catch uses after free
     const bool outside = through || isStaticVar(p.first) || element;
     if (!p.second.empty() && p.second.back() == ']') forgetElements(p.first, p.second);
     if (outside) escapeObjs(h.objs);
@@ -81,7 +81,7 @@ void Borrow::readPlace(const Expr& e) {
     std::string after;
     if (o.freedBy == "realloc")
         after = "realloc moved the memory (" + ln(o.freedAt) + "): use the pointer it returned";
-    else if (o.freedBy.rfind("move:", 0) == 0)
+    else if (o.freedBy.starts_with("move:"))
         after = "'" + o.freedBy.substr(5) + "' (" + ln(o.freedAt) + ") may have freed or moved the memory: take the pointer again";
     else
         after = word(o.freedBy) + " (" + ln(o.freedAt) + "): move that " + word(o.freedBy) + "() below this line";
@@ -124,7 +124,7 @@ void Borrow::releaseHeld(Held& h, const std::string& name, Loc l, const std::str
                          ": remove one of the two, or set " + name + " = NULL after the first");
         } else if (o.life == Life::Maybe && !maybe && !h.unknown)
             hwarn(l, "'" + name + "' may be freed twice: " + ln(o.freedAt) + " already frees it on some paths");
-        if (!info.symbolic && by != "realloc" && by.rfind("move:", 0) != 0 && info.deleter != by)
+        if (!info.symbolic && by != "realloc" && !by.starts_with("move:") && info.deleter != by)
             hwarn(l, "'" + name + "' was made at " + ln(info.at) + " and needs " + info.deleter + "(), not " + call + "()");
         o.life = maybe && o.life != Life::Freed ? Life::Maybe : Life::Freed;
         o.freedAt = l;
@@ -277,14 +277,14 @@ void Borrow::leaks(const std::vector<const VarInfo*>& vars, Loc exit) {
     const std::set<const VarInfo*> leaving(vars.begin(), vars.end());
     std::set<int> kept;
     for (auto& [q, h] : s_.p)
-        if (!leaving.count(q.first)) kept.insert(h.objs.begin(), h.objs.end());
+        if (!leaving.contains(q.first)) kept.insert(h.objs.begin(), h.objs.end());
     for (const VarInfo* v : vars) {
         if (isStaticVar(v)) continue;
         for (auto it = s_.p.lower_bound({v, ""}); it != s_.p.end() && it->first.first == v; ++it) {
             for (int id : it->second.objs) {
                 Obj& o = s_.o[id];
                 const ObjInfo& info = info_[(size_t)id];
-                if (kept.count(id) || o.escaped || o.absent || o.told || o.life == Life::Freed || info.symbolic) continue;
+                if (kept.contains(id) || o.escaped || o.absent || o.told || o.life == Life::Freed || info.symbolic) continue;
                 const std::string name = named(it->first), del = info.deleter;
                 const bool file = del != "free";
                 const std::string where = o.lastLine > info.at.line ? " after its last use (line " + std::to_string(o.lastLine) + ")" : "";
@@ -321,7 +321,7 @@ void Borrow::dangling(const Expr& lhs, const Origins& into, const Origins& value
 void Borrow::dangleGone(const std::vector<const VarInfo*>& vars) {
     const std::set<const VarInfo*> gone(vars.begin(), vars.end());
     for (auto it = s_.dangles.begin(); it != s_.dangles.end();) {
-        if (!gone.count(it->second.first)) {
+        if (!gone.contains(it->second.first)) {
             ++it;
             continue;
         }
@@ -359,7 +359,7 @@ void Borrow::atExit(Loc) {
         auto id = v ? ids_.find({v, ""}) : ids_.end();
         if (id == ids_.end()) continue;
         for (auto& [place, h] : s_.p)
-            if (isStaticVar(place.first) && h.objs.count(id->second)) summary().stashes.insert({(int)i, place});
+            if (isStaticVar(place.first) && h.objs.contains(id->second)) summary().stashes.insert({(int)i, place});
     }
     for (auto& [place, h] : s_.p) {
         const int i = place.first->param;
@@ -378,7 +378,7 @@ void Borrow::calleeEffects(Expr& e, const Func& f, const Summary& s) {
         const Expr& a = stripCasts(*e.kids[i + 1]);
         if (a.k == EK::Unary && a.text == "&") {
             if (path == "*") return placeOf(*a.kids[0], t);  // `destroy(&p)` that does `free(*pp)`
-            if (path.rfind("->", 0) != 0 || !placeOf(*a.kids[0], t)) return false;
+            if (!path.starts_with("->") || !placeOf(*a.kids[0], t)) return false;
             t.second += "." + path.substr(2);
             return true;
         }
@@ -407,7 +407,7 @@ void Borrow::calleeEffects(Expr& e, const Func& f, const Summary& s) {
         Place t;
         if ((size_t)i >= n || !target((size_t)i, path, t)) continue;
         if (t.first->param >= 0) summary().moves.insert({t.first->param, t.second});
-        if (freed.count(t)) continue;
+        if (freed.contains(t)) continue;
         if (Held* h = heldAt(t))
             for (int id : h->objs)
                 if (heldElsewhere(id, t)) {  // someone else still points into it
@@ -426,15 +426,15 @@ void Borrow::calleeEffects(Expr& e, const Func& f, const Summary& s) {
         Place root;
         const bool address = a.k == EK::Unary && a.text == "&";
         if (address ? !placeOf(*a.kids[0], root) : (!a.type.ptrlike() || !placeOf(a, root))) continue;
-        if (f.params[i].type.c.compare(0, 6, "const ") == 0) continue;
+        if (f.params[i].type.c.starts_with("const ")) continue;
         for (const Place& r : {root, address ? root : home(root)})
             for (auto it = s_.p.lower_bound(r); it != s_.p.end() && it->first.first == r.first;) {
-                const bool inside = under(it->first, r) && (address || it->first.second != r.second) && !freed.count(it->first);
+                const bool inside = under(it->first, r) && (address || it->first.second != r.second) && !freed.contains(it->first);
                 it = inside ? s_.p.erase(it) : std::next(it);
             }
     }
     for (auto it = s_.p.begin(); it != s_.p.end();)
-        it = it->first.first->isGlobal && !freed.count(it->first) ? s_.p.erase(it) : std::next(it);
+        it = it->first.first->isGlobal && !freed.contains(it->first) ? s_.p.erase(it) : std::next(it);
     for (const VarInfo* g : s.writes) {  // what it assigned no longer holds what we gave it before
         summary().writes.insert(g);
         for (auto it = s_.dangles.lower_bound({g, ""}); it != s_.dangles.end() && it->first.first == g;)

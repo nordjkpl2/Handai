@@ -82,7 +82,7 @@ private:
                                                         "<=", ">=", "?", "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=",
                                                         "^=", "<<=", ">>=", ".", "->", ",", "+", "-", "*", "&",
                                                         "(", "[", "++", "--"};
-        if (!continues.count(cur().text)) return false;
+        if (!continues.contains(cur().text)) return false;
         const std::string& o = cur().text;
         if (o == "++" || o == "--") {
             const Token& n = at(1);

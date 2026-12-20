@@ -13,7 +13,7 @@ namespace {
 // The type of a number as C reads it. Unknown for what this reader does not follow.
 Type numberType(const std::string& s) {
     const bool hex = s.size() > 1 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
-    const bool fp = s.find('.') != std::string::npos || (!hex && s.find_first_of("eE") != std::string::npos) ||
+    const bool fp = s.contains('.') || (!hex && s.find_first_of("eE") != std::string::npos) ||
                     (hex && s.find_first_of("pP") != std::string::npos);
     if (fp) {
         const char last = s.back();
@@ -22,7 +22,7 @@ Type numberType(const std::string& s) {
     size_t end = s.size();
     int longs = 0;
     bool uns = false;
-    if (s.size() > 3 && s.compare(s.size() - 3, 3, "i64") == 0) {  // MSVC suffixes
+    if (s.size() > 3 && s.ends_with("i64")) {  // MSVC suffixes
         longs = 2;
         end -= 3;
         uns = end && (s[end - 1] == 'u' || s[end - 1] == 'U');
@@ -102,7 +102,7 @@ private:
             auto first = d_.typedefs.find(t[1].s);
             static const std::set<std::string> words = {"void", "char", "short", "int", "long", "unsigned", "signed",
                                                         "float", "double", "const", "struct"};
-            if (first == d_.typedefs.end() && !words.count(t[1].s)) return {};
+            if (first == d_.typedefs.end() && !words.contains(t[1].s)) return {};
             return cast(t, e);
         }
         if (t[0].k == 'i' && t[1].s == "(" && closes(t, 1) == t.size() - 1) {

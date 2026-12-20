@@ -18,7 +18,7 @@ std::vector<std::string> Parser::namesIn(size_t from, size_t to) const {
     std::vector<std::string> out;
     for (size_t i = from; i < to; i++) {
         const Token& x = t_[i];
-        if (x.k != T::Ident || kKeywords.count(x.text) || kTypeWords.count(x.text)) continue;
+        if (x.k != T::Ident || kKeywords.contains(x.text) || kTypeWords.contains(x.text)) continue;
         if (i > from && (t_[i - 1].text == "." || t_[i - 1].text == "->")) continue;
         out.push_back(x.text);
     }
@@ -63,7 +63,7 @@ bool Parser::cppItemAhead(bool& isFunction) const {
     // `int Shape::area() {`, `bool operator<(..)`, `auto f() {`
     for (size_t k = 0; at(k).k != T::Eof; k++) {
         const std::string& x = at(k).text;
-        if (x == "operator" || (at(k).k == T::Ident && x.find("::") != std::string::npos && at(k + 1).text == "(" && k > 0))
+        if (x == "operator" || (at(k).k == T::Ident && x.contains("::") && at(k + 1).text == "(" && k > 0))
             return isFunction = true;
         if (x == "(" || x == ";" || x == "=" || x == "{") break;
     }
@@ -112,7 +112,7 @@ StmtP Parser::cppRaw(bool item) {
         if (oneLine && !depth && cur().nl) {
             static const std::set<std::string> carries = {"+", "-", "*", "/", "=", ",", "<", ">", "&&", "||",
                                                           ".", "->", ":", "?", "<<", ">>", "{", "(", "&", "|"};
-            if (!carries.count(t_[p_ - 1].text) && !carries.count(cur().text)) break;
+            if (!carries.contains(t_[p_ - 1].text) && !carries.contains(cur().text)) break;
         }
     }
     if (p_ == from) fail("hn cannot read this");
@@ -211,7 +211,7 @@ ExprP Parser::cppPrimary() {
         e->kids.push_back(parseUnary());
         return e;
     }
-    if (at(1).text == "{" && !at(1).nl && !kKeywords.count(cur().text)) {  // `Name{...}` builds a value
+    if (at(1).text == "{" && !at(1).nl && !kKeywords.contains(cur().text)) {  // `Name{...}` builds a value
         auto e = mk(EK::Raw, loc, cur().text);
         p_++;
         return cppArgs(std::move(e));

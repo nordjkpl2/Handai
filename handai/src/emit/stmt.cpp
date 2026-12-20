@@ -9,7 +9,7 @@ void Emitter::block(const Stmt& b, const std::vector<VarInfo*>* extra, const std
     if (atStart_) {
         atStart_ = false;
         for (const Builtin& b : P_.builtins)
-            if (!b.start.empty() && P_.usedBuiltins.count(&b)) {
+            if (!b.start.empty() && P_.usedBuiltins.contains(&b)) {
                 pad();
                 o_ << b.start << "();\n";
             }
@@ -154,7 +154,7 @@ bool hasJump(const Stmt& s) {
 static bool splittable(const Stmt& d) {
     if (!d.e || d.e->k == EK::InitList || d.e->k == EK::Raw || d.byRef || d.isConst || d.isConstexpr || d.isStatic || d.isExtern) return false;
     if (d.type.k == TK::Unknown || d.type.k == TK::Array || d.type.k == TK::Other || d.type.k == TK::Owned || d.type.k == TK::Slice || d.type.of) return false;
-    return d.type.quals.find("const") == std::string::npos && d.type.c.compare(0, 6, "const ") != 0;
+    return !d.type.quals.contains("const") && !d.type.c.starts_with("const ");
 }
 
 void Emitter::statement(const Stmt& s) {
@@ -222,7 +222,7 @@ void Emitter::statement(const Stmt& s) {
             std::istringstream lines(s.name);  // several directives in a row come as one statement
             for (std::string l; std::getline(lines, l);) {
                 const std::string w = squeeze(l);
-                if (fn_ && (w.rfind("#include <", 0) == 0 || w.rfind("#include<", 0) == 0)) bodyIncludes_.insert(l);
+                if (fn_ && (w.starts_with("#include <") || w.starts_with("#include<"))) bodyIncludes_.insert(l);
                 else o_ << l << "\n";
             }
             break;

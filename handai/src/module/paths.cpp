@@ -28,7 +28,7 @@ fs::path resolve(const fs::path& dir, const std::string& quoted, Loc at) {
 
 // "std.hn" and "std" are the same package.
 std::string packageName(const std::string& written) {
-    if (written.size() > 3 && written.compare(written.size() - 3, 3, ".hn") == 0) return written.substr(0, written.size() - 3);
+    if (written.size() > 3 && written.ends_with(".hn")) return written.substr(0, written.size() - 3);
     return written;
 }
 

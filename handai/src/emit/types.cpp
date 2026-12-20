@@ -8,7 +8,7 @@ namespace hn {
 
 std::string Emitter::declarator(const Type& t, const std::string& name) {
     if (t.of) {
-        const std::string q = t.c.compare(0, 6, "const ") == 0 ? "const " : "";
+        const std::string q = t.c.starts_with("const ") ? "const " : "";
         const std::string base = q + (t.unqual ? "__typeof_unqual__(" : "__typeof__(") + expr(*t.of, true) + ")";
         if (name.empty()) return base;
         return base + (name[0] == '[' ? "" : " ") + name;
@@ -55,11 +55,11 @@ std::string Emitter::proto(const Func& f, bool forHeader) {
     std::string linkage = f.externC ? "extern " : "";
     // C++: the names that C sees keep their plain form
     if (P_.cpp && (f.externC || f.exportC ||
-                   (P_.linksC && !f.isStatic && f.name != "main" && f.method.empty() && !overloaded_.count(f.name))))
+                   (P_.linksC && !f.isStatic && f.name != "main" && f.method.empty() && !overloaded_.contains(f.name))))
         linkage = "extern \"C\" ";
     // a library's own functions stay inside its object: no clash with same names in the C it links with
     const bool internal = library_ && !f.exportC && !f.externC && !f.fromHeader && f.name != "main" &&
-                          f.method.empty() && defined_.count(f.name);
+                          f.method.empty() && defined_.contains(f.name);
     if (internal && !f.isStatic) linkage = "static ";
     return linkage + (f.isStatic ? "static " : "") + declarator(f.ret, f.name + "(" + ps + ")" + after);
 }
@@ -70,8 +70,8 @@ std::string Emitter::decl(const Stmt& d) {
         return "enum { " + d.name + " = " + expr(*d.e, true) + " }";
     if (d.byRef) return declarator(d.type, "(*" + d.name + ")") + " = " + expr(*d.e, true);
     std::string s = d.isExtern ? "extern " : d.isStatic || d.isConstexpr ? "static " : "";
-    const bool addConst = d.isConst && d.type.k != TK::Array && d.type.quals.find("const") == std::string::npos &&
-                          d.type.c.compare(0, 6, "const ") != 0;
+    const bool addConst = d.isConst && d.type.k != TK::Array && !d.type.quals.contains("const") &&
+                          !d.type.c.starts_with("const ");
     s += declarator(d.type, (addConst ? "const " : "") + (d.name == "this" ? "hn_this" : d.name)) + d.attrs;  // as its uses (expr.cpp)
     if (d.e && d.e->k == EK::Raw && d.e->text.empty()) s += argsOf(*d.e);  // `T x(a, b)`
     else if (d.e) s += " = " + converted(d.type, *d.e);

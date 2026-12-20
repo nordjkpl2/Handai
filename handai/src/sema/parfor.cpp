@@ -69,7 +69,7 @@ void Sema::parFor(Stmt& s) {
     };
     breaks(*s.body, 0);
 
-    auto outer = [&](const VarInfo* v) { return v && !own.count(v); };
+    auto outer = [&](const VarInfo* v) { return v && !own.contains(v); };
     // The variable behind a write target, and whether the path is `x[i]...`.
     std::set<const VarInfo*> written;  // arrays/slices/pointers written at [i]
     auto target = [&](const Expr& t, Loc at, const char* what) {
@@ -127,7 +127,7 @@ void Sema::parFor(Stmt& s) {
     u.onExpr = [&](const Expr& e, const Expr* parent) {
         if (e.k == EK::Ident && e.var && e.var->isStatic && !e.var->isGlobal && outer(e.var))
             err(e.loc, "parfor: the body runs in its own function and cannot name the static local '" + e.text + "'");
-        if (e.k != EK::Ident || !e.var || !written.count(e.var)) return;
+        if (e.k != EK::Ident || !e.var || !written.contains(e.var)) return;
         const bool atI = parent && parent->k == EK::Index && parent->kids[0].get() == &e && isI(*parent->kids[1]);
         if (!atI)
             err(e.loc, "parfor: '" + e.text + "' is written at [" + iv->name + "], so inside the loop it may only be used as " +

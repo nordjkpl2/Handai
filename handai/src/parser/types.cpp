@@ -1,6 +1,8 @@
 // Type words, struct/union/enum bodies.
 #include "parser_impl.hpp"
 
+#include <sstream>
+
 namespace hn {
 
 // A type name. A struct/enum tag used without its keyword (`Point p`) is a type only where a declaration
@@ -9,22 +11,22 @@ namespace hn {
 bool Parser::typeStartAt(size_t k) const {
     const Token& x = at(k);
     if (x.k != T::Ident) return false;
-    if (kTypeWords.count(x.text) || kQualWords.count(x.text)) return true;
+    if (kTypeWords.contains(x.text) || kQualWords.contains(x.text)) return true;
     if (ownedAt(k)) return true;
-    if ((kTypeofWords.count(x.text) || x.text == "_BitInt") && at(k + 1).text == "(") return true;
+    if ((kTypeofWords.contains(x.text) || x.text == "_BitInt") && at(k + 1).text == "(") return true;
     if (macroTypeAt(k)) return true;
     if (x.text == "thread_local") return at(k + 1).k == T::Ident && typeStartAt(k + 1);
     if (isQualMacro(x.text)) return at(k + 1).k == T::Ident && !at(k + 1).nl;
     if (x.text == "auto" || x.text == "constexpr") {  // `auto x = ..`, `constexpr int n = ..`
         const Token& n = at(k + 1);
-        return (n.k == T::Ident && !kKeywords.count(n.text)) || n.text == "*" || n.text == "&";
+        return (n.k == T::Ident && !kKeywords.contains(n.text)) || n.text == "*" || n.text == "&";
     }
     if (!isKnownTypedef(x.text)) return false;
     if (at(k + 1).text == ".") return false;  // `P.make()`: a static method
     if (!isTagName(x.text) || inOwned_) return true;
     const Token& n = at(k + 1);
     if (n.text == "&" && at(k + 2).k == T::Ident && at(k + 3).text == "=") return true;  // `Point &p = ...`
-    return (n.k == T::Ident && !kKeywords.count(n.text)) || (n.k == T::Punct && (n.text == "*" || n.text == ")")) ||
+    return (n.k == T::Ident && !kKeywords.contains(n.text)) || (n.k == T::Punct && (n.text == "*" || n.text == ")")) ||
            (inParams_ && n.text == ",") ||
            (n.k == T::Punct && n.text == "[" && at(k + 2).k == T::Punct && at(k + 2).text == "]");
 }
@@ -35,8 +37,8 @@ bool Parser::ownedAt(size_t k) const {
     if (at(k).k != T::Ident || at(k).text != "owned" || at(k + 1).text != "<") return false;
     const Token& n = at(k + 2);
     if (n.k != T::Ident) return false;
-    if (kTypeWords.count(n.text) || kQualWords.count(n.text) || isKnownTypedef(n.text)) return true;
-    if (!cpp_ || kKeywords.count(n.text)) return false;
+    if (kTypeWords.contains(n.text) || kQualWords.contains(n.text) || isKnownTypedef(n.text)) return true;
+    if (!cpp_ || kKeywords.contains(n.text)) return false;
     size_t j = k + 3;  // a C++ class has no declaration hn reads: `owned<T> name`
     while (at(j).text == "*") j++;
     return at(j).text == ">" && at(j + 1).k == T::Ident;
@@ -45,18 +47,18 @@ bool Parser::ownedAt(size_t k) const {
 // undeclared type name from a C header: `Name x`, `Name* x = ...`
 
 bool Parser::unknownTypeAhead() const {
-    if (cur().k != T::Ident || kKeywords.count(cur().text)) return false;
+    if (cur().k != T::Ident || kKeywords.contains(cur().text)) return false;
     if (cpp_ && (isId("new") || isId("delete") || isId("throw") || isId("co_return") || isId("co_yield") || isId("co_await")))
         return false;
     size_t k = 1;
     while (at(k).k == T::Punct && at(k).text == "*") k++;
     if (cpp_ && (at(k).text == "&" || at(k).text == "&&")) {  // `Name& x`
         const Token &name = at(k + 1), &a = at(k + 2);
-        return name.k == T::Ident && !name.nl && !kKeywords.count(name.text) &&
+        return name.k == T::Ident && !name.nl && !kKeywords.contains(name.text) &&
                (a.text == "=" || a.text == ":" || a.text == ";" || a.text == "," || a.text == ")" || a.nl || a.k == T::Eof);
     }
     const Token& n = at(k);
-    if (n.k != T::Ident || kKeywords.count(n.text)) return false;
+    if (n.k != T::Ident || kKeywords.contains(n.text)) return false;
     if (k == 1) return !n.nl;
     if (at(1).nl || n.nl) return false;
     const Token& after = at(k + 1);  // `a * b` as a whole statement does nothing, so this is a declaration
@@ -85,7 +87,7 @@ std::vector<std::string> Parser::typeWords() {
     while (cur().k == T::Ident) {
         const std::string w = cur().text;
         // a type does not continue on the next line, except `int\n__attribute__((x))\nf(` and `unsigned\nlong x`
-        if (base && cur().nl && !atAttribute() && !(kTypeWords.count(w) && onlySizeWords(words))) break;
+        if (base && cur().nl && !atAttribute() && !(kTypeWords.contains(w) && onlySizeWords(words))) break;
         if (atAttribute()) { words.push_back(attribute()); continue; }
         if (w == "_BitInt" && at(1).text == "(") { words.push_back(attribute()); base = true; continue; }  // C23
         if (w == "thread_local" && typeStartAt(0)) { words.push_back(w); p_++; continue; }
@@ -94,12 +96,12 @@ std::vector<std::string> Parser::typeWords() {
             p_++;
             continue;
         }
-        if (!base && kTypeofWords.count(w) && at(1).text == "(") { words.push_back(typeofWord()); base = true; continue; }
+        if (!base && kTypeofWords.contains(w) && at(1).text == "(") { words.push_back(typeofWord()); base = true; continue; }
         if (!base && macroTypeAt(0)) { words.push_back(macroTypeWord()); base = true; continue; }
-        if (kQualWords.count(w)) { words.push_back(w); p_++; continue; }
+        if (kQualWords.contains(w)) { words.push_back(w); p_++; continue; }
         if (isQualMacro(w) && at(1).k == T::Ident && !at(1).nl) { words.push_back(w); p_++; continue; }
         // `int WINAPI WinMain(`, `void CALLBACK cb(`: a calling convention from a header
-        if (base && allCaps(w) && at(1).k == T::Ident && !kAttrWords.count(at(1).text) && at(2).text == "(") {
+        if (base && allCaps(w) && at(1).k == T::Ident && !kAttrWords.contains(at(1).text) && at(2).text == "(") {
             declareQualMacro(w);
             words.push_back(w);
             p_++;
@@ -115,9 +117,9 @@ std::vector<std::string> Parser::typeWords() {
             base = true;
             continue;
         }
-        if (kTypeWords.count(w)) { words.push_back(w); p_++; base = true; continue; }
+        if (kTypeWords.contains(w)) { words.push_back(w); p_++; base = true; continue; }
         // `unsigned __INT16_TYPE__` (GCC macro for a plain C type): the same as `__UINT16_TYPE__`
-        if (words.size() == 1 && (words[0] == "unsigned" || words[0] == "signed") && w.rfind("__INT", 0) == 0 &&
+        if (words.size() == 1 && (words[0] == "unsigned" || words[0] == "signed") && w.starts_with("__INT") &&
             typeStartAt(0)) {
             words[0] = words[0] == "unsigned" ? "__U" + w.substr(2) : w;
             p_++;
@@ -172,7 +174,7 @@ std::string Parser::typeofWord() {
 
 bool Parser::macroTypeAt(size_t k) const {
     const Token& x = at(k);
-    if (x.k != T::Ident || at(k + 1).text != "(" || !defs_.count(x.text)) return false;
+    if (x.k != T::Ident || at(k + 1).text != "(" || !defs_.contains(x.text)) return false;
     std::string call = x.text;  // the call as written, expanded with its arguments
     for (size_t i = k + 1, deep = 0; at(i).k != T::Eof; i++) {
         call += " " + at(i).text;
@@ -180,10 +182,18 @@ bool Parser::macroTypeAt(size_t k) const {
         else if (at(i).text == ")" && --deep == 0) break;
     }
     std::set<std::string> active;
-    std::string first = expand(call, active, 0);
-    first = first.substr(0, first.find(' '));
+    const std::string body = expand(call, active, 0);
+    std::istringstream in(body);
+    std::string first;
+    while (in >> first && (first == "__attribute__" || first == "__extension__")) {
+        if (first == "__extension__") continue;
+        int deep = 0;  // skip `(( ... ))`
+        for (std::string w; in >> w;)
+            if (w == "(") deep++;
+            else if (w == ")" && --deep == 0) break;
+    }
     if (first == x.text) return false;  // object-like, or not called
-    return kTypeWords.count(first) || kQualWords.count(first) || first == "struct" || first == "union" ||
+    return kTypeWords.contains(first) || kQualWords.contains(first) || first == "struct" || first == "union" ||
            first == "enum" || isKnownTypedef(first);
 }
 
@@ -192,12 +202,19 @@ std::string Parser::macroTypeWord() {
     p_++;
     for (int deep = 0;; p_++) {
         if (cur().k == T::Eof) fail("missing ')'");
-        text += (text.back() == '(' || cur().text == ")" || cur().text == "," ? "" : " ") + cur().text;
+        // one word, so a vector macro can be marked as one; a space only where two names would join
+        const bool join = (std::isalnum((unsigned char)text.back()) || text.back() == '_') &&
+                          (std::isalnum((unsigned char)cur().text[0]) || cur().text[0] == '_');
+        text += (join ? " " : "") + cur().text;
         if (cur().text == "(") deep++;
         else if (cur().text == ")" && --deep == 0) { p_++; break; }
     }
     Type t{TK::Other, text};
     t.spelled = true;
+    std::set<std::string> active;
+    const std::string body = expand(text, active, 0);
+    if (body.contains("vector_size") || body.contains("ext_vector_type"))
+        declareArithType(text);
     std::string key = "typeof#" + std::to_string(typeofs_.size());
     typeofs_[key] = std::move(t);
     return key;
@@ -206,7 +223,7 @@ std::string Parser::macroTypeWord() {
 std::string Parser::ownedWord() {
     p_ += 2;  // owned <
     inOwned_ = true;  // here a tag name is followed by `>`
-    if (cpp_ && cur().k == T::Ident && !kKeywords.count(cur().text) && !typeStartAt(0)) headerType(cur().text);
+    if (cpp_ && cur().k == T::Ident && !kKeywords.contains(cur().text) && !typeStartAt(0)) headerType(cur().text);
     auto words = typeWords();
     inOwned_ = false;
     int ptr = pointers();
@@ -260,7 +277,7 @@ std::string Parser::tagged(const std::string& kw, const std::string& attrs) {
     if (cur().k == T::Ident) { tag = cur().text; p_++; }
     else if (!isP("{") && !isP(":")) fail("expected a tag name");
     Type underlying;
-    if (kw == "enum" && isP(":") && at(1).k == T::Ident && (kTypeWords.count(at(1).text) || isKnownTypedef(at(1).text))) {
+    if (kw == "enum" && isP(":") && at(1).k == T::Ident && (kTypeWords.contains(at(1).text) || isKnownTypedef(at(1).text))) {
         p_++;
         auto w = typeWords();
         underlying = baseType(w, 0);
@@ -306,7 +323,7 @@ void Parser::structBody(Stmt& s) {
         auto words = typeWords();
         if (words.empty()) fail("expected a field type");
         // `union { ... };` / `struct { ... };` without a name: its members belong to this struct
-        if ((words[0] == "struct" || words[0] == "union") && words.back().rfind("__hn_anon", 0) == 0 &&
+        if ((words[0] == "struct" || words[0] == "union") && words.back().starts_with("__hn_anon") &&
             pending_.size() > before && (isP(";") || isP("}") || cur().nl)) {
             auto d = mkS(SK::Decl, cur().loc);
             d->anon = std::move(pending_.back());
@@ -445,7 +462,7 @@ void Parser::enumBody(Stmt& s) {
             s.stmts.push_back(directiveStmt());
             continue;
         }
-        if (cur().k == T::Ident && macros_.count(cur().text) && at(1).text != "," && at(1).text != "=" && at(1).text != "}") {
+        if (cur().k == T::Ident && macros_.contains(cur().text) && at(1).text != "," && at(1).text != "=" && at(1).text != "}") {
             auto m = mkS(SK::Directive, cur().loc);
             m->name = rawGroup();
             if (acceptP(",")) m->name += ",";

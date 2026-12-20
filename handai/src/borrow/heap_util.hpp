@@ -14,7 +14,7 @@ inline int segments(const std::string& path) {
 
 // `p` is `root` itself, or reached from it.
 inline bool under(const Place& p, const Place& root) {
-    if (p.first != root.first || p.second.compare(0, root.second.size(), root.second) != 0) return false;
+    if (p.first != root.first || !p.second.starts_with(root.second)) return false;
     if (p.second.size() == root.second.size()) return true;
     const char next = p.second[root.second.size()];
     return next == '.' || next == '-' || next == '[' || next == '*';

@@ -68,9 +68,9 @@ void Borrow::stmt(Stmt& s) {
             s_.live = false;
             break;
         case SK::Directive:  // inline asm may write any variable it names
-            if (s.name.find("asm") != std::string::npos)
+            if (s.name.contains("asm"))
                 for (auto& [p, h] : s_.p)
-                    if (s.name.find(p.first->name) != std::string::npos) h.given = Given::Yes, h.null = false;
+                    if (s.name.contains(p.first->name)) h.given = Given::Yes, h.null = false;
             break;
         case SK::MacroBlock: loop(s); break;  // its body may run any number of times
         case SK::Defer: scopes_.back().defers.push_back(&s); break;
@@ -89,7 +89,7 @@ void Borrow::label(const std::string& name) {
     std::set<const VarInfo*> here;
     for (const Scope& sc : scopes_) here.insert(sc.vars.begin(), sc.vars.end());
     for (auto it = s_.p.begin(); it != s_.p.end();)
-        it = here.count(it->first.first) || isStaticVar(it->first.first) ? std::next(it) : s_.p.erase(it);
+        it = here.contains(it->first.first) || isStaticVar(it->first.first) ? std::next(it) : s_.p.erase(it);
 }
 
 void Borrow::decl(Stmt& s) {
@@ -153,7 +153,7 @@ void Borrow::ret(Stmt& s) {
             for (size_t i = 0; i < fn_->params.size(); i++)
                 for (const char* key : {"", "#"}) {
                     auto id = ids_.find({fn_->params[i].var, key});
-                    if (id != ids_.end() && v.objs.count(id->second)) summary().same[i] = 1;
+                    if (id != ids_.end() && v.objs.contains(id->second)) summary().same[i] = 1;
                 }
             for (int id : v.objs) {
                 const Obj& o = s_.o[id];

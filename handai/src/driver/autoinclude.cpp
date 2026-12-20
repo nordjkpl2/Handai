@@ -31,7 +31,7 @@ bool AutoIncludes::declares(const std::string& header, const std::string& name) 
     auto it = byHeader_.find(header);
     if (it == byHeader_.end())
         it = byHeader_.emplace(header, readDeclarations(preprocess("#include " + header + "\n", {}, flags_))).first;
-    return it->second.declares(name) || it->second.typedefs.count(name);
+    return it->second.declares(name) || it->second.typedefs.contains(name);
 }
 
 bool AutoIncludes::add(const std::vector<std::pair<std::string, Loc>>& missing, ExtraIncludes& extra,
@@ -55,7 +55,7 @@ bool AutoIncludes::add(const std::vector<std::pair<std::string, Loc>>& missing, 
     bool grew = false;
     std::set<std::string> done;
     for (const auto& [name, at] : first) {
-        if ((!all.declares(name) && !all.typedefs.count(name)) ||!done.insert(std::to_string(at.file) + " " + name).second) continue;
+        if ((!all.declares(name) && !all.typedefs.contains(name)) ||!done.insert(std::to_string(at.file) + " " + name).second) continue;
         for (const std::string& h : headers_) {
             if (!declares(h, name)) continue;
             std::vector<std::string>& have = extra[at.file];

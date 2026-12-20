@@ -1,3 +1,0 @@
-D:/dev/lang/handai/build2/CMakeFiles/hn.dir
-D:/dev/lang/handai/build2/CMakeFiles/edit_cache.dir
-D:/dev/lang/handai/build2/CMakeFiles/rebuild_cache.dir

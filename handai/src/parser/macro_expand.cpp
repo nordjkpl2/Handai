@@ -46,7 +46,7 @@ std::string Parser::expand(const std::string& text, std::set<std::string>& activ
     std::string out;
     for (size_t i = 0; i < w.size(); i++) {
         auto it = defs_.find(w[i]);
-        if (depth > 32 || it == defs_.end() || active.count(w[i])) { out += w[i] + " "; continue; }
+        if (depth > 32 || it == defs_.end() || active.contains(w[i])) { out += w[i] + " "; continue; }
         // "#define NAME(a, b) body" -> params, body
         const std::string& d = it->second;
         size_t at = d.find(w[i], d.find("define") + 6) + w[i].size();

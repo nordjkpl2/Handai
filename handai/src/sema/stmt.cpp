@@ -111,9 +111,9 @@ void Sema::decl(Stmt& s, Func* fn) {
     const bool infer = s.type.k == TK::Unknown;  // `const x = 5`, `static x = 5`
     const bool global = fn == nullptr;
     auto make = [&] {
-        const bool unusedOk = s.maybeUnused || s.attrs.find("unused") != std::string::npos ||
-                              s.type.c.find("unused") != std::string::npos;
-        const bool fileStatic = global && staticNames_.count({s.loc.file, s.name});
+        const bool unusedOk = s.maybeUnused || s.attrs.contains("unused") ||
+                              s.type.c.contains("unused");
+        const bool fileStatic = global && staticNames_.contains({s.loc.file, s.name});
         s.var = declare(s.name, s.type, s.loc, !global && !s.isExtern && !unusedOk, global && (s.isExtern || !s.e),
                         fileStatic ? s.loc.file : -1);
         if (fileStatic && clashes(s.name)) s.var->name = s.name = s.name + "__hn" + std::to_string(s.loc.file);
@@ -285,13 +285,13 @@ void Sema::stmt(Stmt& s, Func* fn) {
         case SK::Goto:
             if (inDefer_) err(s.loc, "'goto' cannot be used inside a defer");
             if (s.e) expr(*s.e);
-            else if (!labels_.count(s.name)) err(s.loc, "no label '" + s.name + "' in this function");
+            else if (!labels_.contains(s.name)) err(s.loc, "no label '" + s.name + "' in this function");
             break;
         case SK::MacroBlock:
             push();
             for (auto& n : s.args) {
                 if (Var* v = find(n)) v->used = true;
-                else if (!findFunc(n, s.loc) && !macros_.count(n) && !isKnownTypedef(n)) declare(n, Type{}, s.loc, false);
+                else if (!findFunc(n, s.loc) && !macros_.contains(n) && !isKnownTypedef(n)) declare(n, Type{}, s.loc, false);
             }
             inMacroBlock_++;
             stmt(*s.body, fn);
@@ -314,11 +314,11 @@ void Sema::stmt(Stmt& s, Func* fn) {
             if (!fn || s.name.empty() || s.name[0] != '#') break;
             const size_t i = s.name.find_first_not_of("# \t");
             const std::string d = i == std::string::npos ? "" : s.name.substr(i);
-            if (d.rfind("if", 0) == 0) {
+            if (d.starts_with("if")) {
                 condMarks_.push_back(scopes_.back().size());
-            } else if ((d.rfind("else", 0) == 0 || d.rfind("elif", 0) == 0) && !condMarks_.empty()) {
+            } else if ((d.starts_with("else") || d.starts_with("elif")) && !condMarks_.empty()) {
                 if (scopes_.back().size() > condMarks_.back()) scopes_.back().resize(condMarks_.back());
-            } else if (d.rfind("endif", 0) == 0 && !condMarks_.empty()) {
+            } else if (d.starts_with("endif") && !condMarks_.empty()) {
                 condMarks_.pop_back();
             }
             break;
@@ -346,7 +346,7 @@ void Sema::deferred(Stmt& s, Func* fn) {
     std::set<std::string> used, own;
     namesIn(*s.body, used, own);
     for (const std::string& n : used)
-        if (!own.count(n)) held_.push_back({n, scopes_.size(), s.loc.line});
+        if (!own.contains(n)) held_.push_back({n, scopes_.size(), s.loc.line});
 }
 
 // `break` / `continue`, plain or naming a loop (C2y).

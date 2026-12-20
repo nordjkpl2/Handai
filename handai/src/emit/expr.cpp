@@ -18,7 +18,7 @@ std::string Emitter::expr(const Expr& e, bool top) {
 std::string Emitter::converted(const Type& to, const Expr& e) {
     const std::string v = expr(e, true);
     if (!P_.cpp || (to.k != TK::Ptr && to.k != TK::Str && to.k != TK::FuncPtr)) return v;
-    if (e.type.k != TK::Ptr || e.type.c.find("void*") == std::string::npos || to.c.find("void*") != std::string::npos)
+    if (e.type.k != TK::Ptr || !e.type.c.contains("void*") || to.c.contains("void*"))
         return v;
     return "(" + declarator(to, "") + ")(" + v + ")";
 }
@@ -96,7 +96,7 @@ std::string Emitter::exprInner(const Expr& e, bool top) {
         case EK::SliceOp: {
             usesSlice_ = true;
             const Type& bt = e.kids[0]->type;
-            bool hasLo = e.member.find('l') != std::string::npos, hasHi = e.member.find('h') != std::string::npos;
+            bool hasLo = e.member.contains('l'), hasHi = e.member.contains('h');
             size_t k = 1;
             std::string lo = hasLo ? expr(*e.kids[k++], true) : "0";
             std::string hi = hasHi ? expr(*e.kids[k], true) : "HN_END";
@@ -120,9 +120,9 @@ std::string Emitter::exprInner(const Expr& e, bool top) {
             for (size_t i = 0; i < e.kids.size(); i++) {
                 const Expr& k = *e.kids[i];
                 if (k.k == EK::Directive) {
-                    if (k.member.find('<') != std::string::npos) s += ",";
+                    if (k.member.contains('<')) s += ",";
                     s += "\n" + k.text + "\n";
-                    if (k.member.find('>') != std::string::npos) s += ",";
+                    if (k.member.contains('>')) s += ",";
                     continue;
                 }
                 if (i && e.kids[i - 1]->k != EK::Directive) s += ", ";
@@ -213,11 +213,11 @@ std::string Emitter::formatCall(const Expr& e) {
 // on screen first. Returns the function that makes it so, empty if none is needed.
 std::string Emitter::waits(const Expr& e) {
     const Expr& callee = *e.kids[0];
-    if (callee.k != EK::Ident || defined_.count(callee.text)) return "";
+    if (callee.k != EK::Ident || defined_.contains(callee.text)) return "";
     for (const Builtin* b : P_.usedBuiltins) {
-        if (b->waitCalls.count(callee.text)) return b->sync;
+        if (b->waitCalls.contains(callee.text)) return b->sync;
         for (size_t i = 1; i < e.kids.size(); i++)
-            if (e.kids[i]->k == EK::Ident && b->waitArgs.count(e.kids[i]->text)) return b->sync;
+            if (e.kids[i]->k == EK::Ident && b->waitArgs.contains(e.kids[i]->text)) return b->sync;
     }
     return "";
 }

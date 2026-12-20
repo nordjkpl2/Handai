@@ -80,7 +80,7 @@ std::vector<std::string> words(const std::string& line) {
 
 }  // namespace
 
-bool isBuiltIn(const std::string& path) { return path.compare(0, builtInDir.size(), builtInDir) == 0; }
+bool isBuiltIn(const std::string& path) { return path.starts_with(builtInDir); }
 
 bool isSource(const fs::path& path) {
     std::error_code ec;
@@ -165,7 +165,7 @@ std::string featureSupport(const std::string& key, Loc at) {
         const std::vector<std::string> w = words(squeeze(line));
         if (w.size() < 4 || w[0] != "#pragma" || w[1] != "hn" || w[2] != "feature" || w[3] != key) continue;
         for (size_t i = 4; i < w.size(); i++)
-            if (w[i].rfind("support=", 0) == 0) return supportText(manifest.parent_path() / w[i].substr(8), at);
+            if (w[i].starts_with("support=")) return supportText(manifest.parent_path() / w[i].substr(8), at);
     }
     throw CompileError{at, "lib/core/features.hn declares no feature '" + key + "'"};
 }
@@ -176,7 +176,7 @@ std::vector<Builtin> readBuiltins(const fs::path& file, const std::string& sourc
     std::string line;
     for (int n = 1; std::getline(in, line); n++) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (squeeze(line).rfind("#pragma hn ", 0) != 0) continue;
+        if (!squeeze(line).starts_with("#pragma hn ")) continue;
         const std::vector<std::string> w = words(squeeze(line));
         const Loc at{n, 1};
         auto bad = [&] { return CompileError{at, file.generic_string() + ": bad `#pragma hn` line: " + line}; };

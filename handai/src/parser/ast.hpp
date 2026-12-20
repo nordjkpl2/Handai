@@ -260,7 +260,7 @@ struct CDecls {
     std::map<std::string, std::string> aliases;                  // typedef name -> its key in `structs`
 
     bool declares(const std::string& name) const {  // as a function, variable, enumerator or macro
-        return funcs.count(name) || vars.count(name) || macros.count(name);
+        return funcs.contains(name) || vars.contains(name) || macros.contains(name);
     }
     const Stmt* structFor(const std::string& key) const {
         auto a = aliases.find(key);

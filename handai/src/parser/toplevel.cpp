@@ -20,24 +20,24 @@ Program Parser::program() {
         if (cur().k == T::Directive) {
             const std::string text = cur().text, d = directiveWord(text);
             if (d == "if" || d == "ifdef" || d == "ifndef") cond.push_back(prog.directives.size());
-            else if ((d == "else" || d.rfind("elif", 0) == 0) && !cond.empty()) cond.back() = prog.directives.size();
+            else if ((d == "else" || d.starts_with("elif")) && !cond.empty()) cond.back() = prog.directives.size();
             else if (d == "endif" && !cond.empty()) cond.pop_back();
             else if (d == "define") { noteMacro(text); noteDef(text); }
             else if (d == "undef") defs_.erase(macroName(text));
             else if (d == "include") {
                 includeLocal(text, prog);
                 // `#include "x"` keeps its place after the items before it; a `<system>` header only declares: to the top
-                if (items && text.find('"') != std::string::npos) { seg++; items = false; }
+                if (items && text.contains('"')) { seg++; items = false; }
             }
             if (d == "if" || d == "ifdef" || d == "ifndef") ifDepth++;
             else if (d == "endif") ifDepth--;
             // A macro that changes along the file cannot move to the top: it travels with the items.
-            if (!ifDepth && (d == "define" || d == "undef") && changing.count(macroName(text))) {
+            if (!ifDepth && (d == "define" || d == "undef") && changing.contains(macroName(text))) {
                 state[macroName(text)] = text;
                 snapshot = std::make_shared<const MacroState>(state);
                 p_++;
             } else if (d == "pragma") {  // order against the types matters (#pragma pack)
-                if (text.find("once") == std::string::npos) {
+                if (!text.contains("once")) {
                     prog.types.push_back(directiveStmt());
                     prog.types.back()->seg = seg;
                     guardNew(prog, cond, marked, prog.types.size() - 1, prog.funcs.size(), top_.size());
@@ -100,7 +100,7 @@ Program Parser::program() {
             for (auto& d : pending_) prog.types.push_back(std::move(d));
             pending_.clear();
             prog.funcs.push_back(std::move(f));
-        } else if (cur().k == T::Ident && at(1).text == "(" && !kKeywords.count(cur().text) && !macros_.count(cur().text) && !startsDecl() &&
+        } else if (cur().k == T::Ident && at(1).text == "(" && !kKeywords.contains(cur().text) && !macros_.contains(cur().text) && !startsDecl() &&
                    pastGroup(1) && at(pastGroup(1)).text == "{" && !at(pastGroup(1)).nl) {
             // `sw(int x) { ... }`: no return type, inferred as with `fn` (C has no meaning for it at file level)
             Func f;
@@ -172,7 +172,7 @@ bool Parser::allCaps(const std::string& n) {
 }
 
 bool Parser::macroHeadedFunction() const {
-    return cur().k == T::Ident && (macros_.count(cur().text) || allCaps(cur().text)) && macroBlockAhead();
+    return cur().k == T::Ident && (macros_.contains(cur().text) || allCaps(cur().text)) && macroBlockAhead();
 }
 
 // Skips a method inside a struct body, to be parsed once the struct is complete.
@@ -265,7 +265,7 @@ bool Parser::definesMain() const {
 }
 
 bool Parser::atAttribute() const {
-    return cur().k == T::Ident && kAttrWords.count(cur().text) && at(1).k == T::Punct && at(1).text == "(";
+    return cur().k == T::Ident && kAttrWords.contains(cur().text) && at(1).k == T::Punct && at(1).text == "(";
 }
 
 Type Parser::arrays(Type t) {
@@ -423,8 +423,8 @@ bool Parser::needsRuntime(const Expr& e, const std::set<std::string>& locals, co
     if (e.k == EK::Call || e.k == EK::Assign || e.k == EK::Postfix || e.k == EK::SliceOp || e.k == EK::StmtExpr) return true;
     if (e.k == EK::Raw) return true;  // C++: a constructor, a lambda
     if (e.k == EK::Unary && (e.text == "++" || e.text == "--")) return true;
-    if (e.k == EK::Unary && e.text == "&" && e.kids[0]->k == EK::Ident) return locals.count(e.kids[0]->text) > 0;
-    if (e.k == EK::Ident) return locals.count(e.text) || values.count(e.text);
+    if (e.k == EK::Unary && e.text == "&" && e.kids[0]->k == EK::Ident) return locals.contains(e.kids[0]->text);
+    if (e.k == EK::Ident) return locals.contains(e.text) || values.contains(e.text);
     if (e.k == EK::SizeofE) return false;
     for (auto& k : e.kids)
         if (k && needsRuntime(*k, locals, values)) return true;
@@ -459,7 +459,7 @@ void Parser::placeTopLevel(Program& prog) {
         } else if (t.kind == Top::Assign) {
             Expr& lhs = *t.s->e->kids[0];
             if (script) {
-                if (!globals.count(lhs.text)) prog.scriptVars.insert(lhs.text);
+                if (!globals.contains(lhs.text)) prog.scriptVars.insert(lhs.text);
                 main.body->stmts.push_back(std::move(t.s));
             } else {
                 auto d = mkS(SK::Decl, lhs.loc);

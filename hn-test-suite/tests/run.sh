@@ -89,6 +89,9 @@ mkdir "$tmp/out" && cp tests/abi/inc.c tests/abi/lib.hn "$tmp/out/"
 hn_abs=$(cd "$(dirname "$HN")" && pwd)/$(basename "$HN")
 out=$(cd "$tmp/out" && "$hn_abs" out inc.c 2>/dev/null && sh -c "$(tail -1 build/hn/.parameters)" && ./lib 2>&1); out=$(echo "$out" | tr -d '\015')
 if [ "$out" = "5 10 2 3" ]; then ok "abi hn out #include .hn"; else bad "abi hn out #include .hn" "$out"; fi
+# two .c files: a.c's typedef T must not reach b.c, where T is an array (a leak warns "memory not checked")
+out=$($HN run tests/twoc/a.c tests/twoc/b.c 2>&1 | tr -d '\015')
+if [ "$out" = "14" ]; then ok "typedefs per .c file"; else bad "typedefs per .c file" "$out"; fi
 # --emit=asm: the build's command with -S
 if $HN --emit=asm tests/abi/lib.hn -o "$tmp/lib.s" 2>/dev/null && grep -q 'hdn_add:' "$tmp/lib.s"; then ok "emit asm"; else bad "emit asm" "no hdn_add in lib.s"; fi
 # --emit=binary: the built exe as text bits; first line is offset 0, then 8 bytes of 0/1

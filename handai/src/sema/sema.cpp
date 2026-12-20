@@ -73,7 +73,7 @@ void Sema::collectFileNames() {
         if (g->k == SK::Decl && !g->isExtern) note(g->name, g->loc.file, g->isStatic);
 
     for (auto& f : P_.funcs) {
-        const bool isStatic = !f.fromHeader && f.method.empty() && staticNames_.count({f.loc.file, f.name});
+        const bool isStatic = !f.fromHeader && f.method.empty() && staticNames_.contains({f.loc.file, f.name});
         Func*& slot = isStatic ? statics_[{f.loc.file, f.name}] : funcs_[f.name];
         bool overload = P_.cpp && slot && slot->params.size() != f.params.size();
         for (size_t i = 0; P_.cpp && slot && !overload && i < f.params.size(); i++)
@@ -91,7 +91,7 @@ void Sema::collectFileNames() {
             if (f.params[i].def && !main->params[i].def) main->params[i].def = f.params[i].def;
     }
     for (auto& f : P_.funcs)
-        if (!f.fromHeader && statics_.count({f.loc.file, f.name}) && clashes(f.name))
+        if (!f.fromHeader && statics_.contains({f.loc.file, f.name}) && clashes(f.name))
             f.name += "__hn" + std::to_string(f.loc.file);
 }
 
@@ -101,7 +101,7 @@ bool Sema::clashes(const std::string& n) const {
 }
 
 Func* Sema::findFunc(const std::string& n, Loc at) {
-    if (overloaded_.count(n)) return nullptr;
+    if (overloaded_.contains(n)) return nullptr;
     auto s = statics_.find({at.file, n});
     if (s != statics_.end()) return s->second;
     auto it = funcs_.find(n);
@@ -112,9 +112,9 @@ void Sema::undeclared(Loc l, const std::string& n) {
     if (lax() || P_.plainC) return;
     noteMissing(l, n);
     std::string hint;
-    if (P_.scriptVars.count(n))
+    if (P_.scriptVars.contains(n))
         hint = " ('" + n + "' is local to the top-level code: pass it as a parameter, or declare a typed global like `int " + n + " = 0`)";
-    else if (private_.count(n)) hint = " ('" + n + "' is static in another file, so it is private to that file)";
+    else if (private_.contains(n)) hint = " ('" + n + "' is static in another file, so it is private to that file)";
     err(l, "undeclared identifier '" + n + "'" + hint);
 }
 
@@ -132,7 +132,7 @@ void Sema::directive(const std::string& text) {
     skip();
     const std::string d = word();
     if (d == "include") haveInclude_ = true;
-    if (d == "include" && text.find("complex.h") != std::string::npos) haveComplex_ = true;
+    if (d == "include" && text.contains("complex.h")) haveComplex_ = true;
     if (d != "define") return;
     skip();
     const std::string name = word();
@@ -153,7 +153,7 @@ void Sema::directive(const std::string& text) {
 Type Sema::known(const Type& t) const {
     if (t.k != TK::Other || !haveInclude_ || t.c.empty()) return t;
     const std::string key = baseKey(t.c);
-    if (key.find(' ') != std::string::npos || structs_.count(key)) return t;  // struct/union/enum, or ours
+    if (key.contains(' ') || structs_.contains(key)) return t;  // struct/union/enum, or ours
     const auto& names = P_.cheaders.get().typedefs;
     const auto it = names.find(key);
     if (it == names.end()) return t;
@@ -184,7 +184,7 @@ bool Sema::headerValue(const std::string& n, Type& t) const {
         return true;
     }
     t = {};
-    return h->typedefs.count(n) > 0;  // `sizeof(name)`, a macro argument
+    return h->typedefs.contains(n);  // `sizeof(name)`, a macro argument
 }
 
 // `optind = 1`: where a header has the variable, C's assignment, not a new variable of ours.
@@ -192,12 +192,12 @@ bool Sema::headerLvalue(const std::string& n, Type& t) const {
     const CDecls* h = headers();
     if (!h) return false;
     const auto v = h->vars.find(n);
-    if (v != h->vars.end() && !h->constants.count(n)) {
+    if (v != h->vars.end() && !h->constants.contains(n)) {
         t = taken(known(v->second));
         return true;
     }
     const auto m = h->macros.find(n);
-    if (m == h->macros.end() || h->funcMacros.count(n) || m->second.k == TK::FuncPtr) return false;
+    if (m == h->macros.end() || h->funcMacros.contains(n) || m->second.k == TK::FuncPtr) return false;
     t = taken(known(m->second));
     return true;
 }
@@ -216,8 +216,8 @@ bool Sema::inferable(Type& t) {
     }
     if (t.known() && (t.k != TK::Other || structOf(t) || opaque(t))) return true;
     if (!haveInclude_) return false;
-    if (t.k == TK::Other && t.c.find('<') == std::string::npos &&
-        (headerStruct(t) || P_.cheaders.get().typedefs.count(baseKey(t.c))))
+    if (t.k == TK::Other && !t.c.contains('<') &&
+        (headerStruct(t) || P_.cheaders.get().typedefs.contains(baseKey(t.c))))
         return true;
     t = {TK::Unknown, "__auto_type"};
     return true;

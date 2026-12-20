@@ -151,7 +151,7 @@ ExprP Parser::parseUnary() {
 // `Name*)` can only be a type: an expression cannot end in `*`.
 
 bool Parser::unknownPointerAt(size_t k) const {
-    if (at(k).k != T::Ident || kKeywords.count(at(k).text)) return false;
+    if (at(k).k != T::Ident || kKeywords.contains(at(k).text)) return false;
     size_t e = k + 1;
     while (at(e).text == "*") e++;
     return e > k + 1 && at(e).text == ")";
@@ -161,15 +161,15 @@ bool Parser::unknownPointerAt(size_t k) const {
 
 bool Parser::unknownCast() const {
     if (unknownPointerAt(1)) return true;
-    if (at(1).k != T::Ident || kKeywords.count(at(1).text) || at(2).text != ")") return false;
+    if (at(1).k != T::Ident || kKeywords.contains(at(1).text) || at(2).text != ")") return false;
     const Token& n = at(3);
     if (n.nl) return false;
-    return (n.k == T::Ident && (n.text == "sizeof" || !kKeywords.count(n.text))) || n.k == T::Int || n.k == T::Float ||
+    return (n.k == T::Ident && (n.text == "sizeof" || !kKeywords.contains(n.text))) || n.k == T::Int || n.k == T::Float ||
            n.k == T::Str || n.k == T::Char;
 }
 
 bool Parser::headerTypedef(size_t k) const {
-    return headerTypes_ && at(k).k == T::Ident && !kKeywords.count(at(k).text) && headerTypes_->get().typedefs.count(at(k).text);
+    return headerTypes_ && at(k).k == T::Ident && !kKeywords.contains(at(k).text) && headerTypes_->get().typedefs.contains(at(k).text);
 }
 
 // `(DWORD)-1`, `(socklen_t)(n)`: a subtraction or a call unless the name is a type, which the headers say.
@@ -318,7 +318,7 @@ ExprP Parser::designated() {
 void Parser::glueString(std::string& text) {
     for (;;) {
         if (cur().k == T::Str) text += " " + t_[p_++].text;
-        else if (cur().k == T::Ident && !cur().nl && !kKeywords.count(cur().text) && !kTypeWords.count(cur().text))
+        else if (cur().k == T::Ident && !cur().nl && !kKeywords.contains(cur().text) && !kTypeWords.contains(cur().text))
             text += " " + rawGroup();
         else return;
     }
@@ -341,7 +341,7 @@ ExprP Parser::parsePrimary() {
         case T::Char: { auto e = mk(EK::Char, loc, tk.text); p_++; return e; }
         case T::Ident: {
             if (tk.text == "_Generic") return parseGeneric();
-            if (kKeywords.count(tk.text) || kTypeWords.count(tk.text)) fail("unexpected '" + tk.text + "'");
+            if (kKeywords.contains(tk.text) || kTypeWords.contains(tk.text)) fail("unexpected '" + tk.text + "'");
             if (isKnownTypedef(tk.text) && at(1).text == "{" && !at(1).nl) {  // `Point{1, 2}` is `(Point){1, 2}`
                 auto c = mk(EK::Compound, loc, "compound");
                 c->ctype = baseType({tk.text}, 0);
@@ -401,7 +401,7 @@ ExprP Parser::mk(EK k, Loc loc, std::string text) {
 
 bool Parser::typeArg(bool callTakesTypes) const {
     if (cur().k != T::Ident) return false;
-    return kTypeWords.count(cur().text) || (callTakesTypes && typeStartAt(0));
+    return kTypeWords.contains(cur().text) || (callTakesTypes && typeStartAt(0));
 }
 
 ExprP Parser::typeArgExpr() {

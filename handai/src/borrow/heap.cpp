@@ -43,7 +43,7 @@ Place Borrow::home(const Place& p) const {
 void Borrow::indexChanged(const VarInfo* i) {
     const std::string tag = indexTag(i);
     for (auto it = s_.p.begin(); it != s_.p.end();) {
-        if (it->first.second.find(tag) == std::string::npos) { ++it; continue; }
+        if (!it->first.second.contains(tag)) { ++it; continue; }
         escapeObjs(it->second.objs);
         it = s_.p.erase(it);
     }
@@ -52,8 +52,8 @@ void Borrow::indexChanged(const VarInfo* i) {
 void Borrow::forgetElements(const VarInfo* base, const std::string& keep) {
     for (auto it = s_.p.lower_bound({base, ""}); it != s_.p.end() && it->first.first == base;) {
         const std::string& path = it->first.second;
-        const bool element = path.find('[') != std::string::npos && path != keep &&
-                             (path.find('\1') != std::string::npos || keep.find('\1') != std::string::npos || keep.empty());
+        const bool element = path.contains('[') && path != keep &&
+                             (path.contains('\1') || keep.contains('\1') || keep.empty());
         if (!element) { ++it; continue; }
         escapeObjs(it->second.objs);
         it = s_.p.erase(it);
@@ -115,12 +115,12 @@ int Borrow::object(const void* site, const std::string& path, Loc at, bool symbo
     if (state != s_.o.end()) {
         std::vector<Held*> holders;
         for (auto& [q, h] : s_.p)
-            if (h.objs.count(id)) holders.push_back(&h);
+            if (h.objs.contains(id)) holders.push_back(&h);
         if (!holders.empty()) {
             const int older = named(path + "#");
             info_[(size_t)older] = info_[(size_t)id];
             bool used = false;
-            for (auto& [q, h] : s_.p) used |= h.objs.count(older) > 0;
+            for (auto& [q, h] : s_.p) used |= h.objs.contains(older);
             if (used && s_.o[older].life != s_.o[id].life) s_.o[older].life = Life::Maybe;
             else if (!used) s_.o[older] = s_.o[id];
             for (Held* h : holders) {
@@ -141,7 +141,7 @@ Held* Borrow::heldAt(const Place& p) {
 
 bool Borrow::heldElsewhere(int id, const Place& except) const {
     for (auto& [q, h] : s_.p)
-        if (!under(q, except) && h.objs.count(id)) return true;
+        if (!under(q, except) && h.objs.contains(id)) return true;
     return false;
 }
 
@@ -177,7 +177,7 @@ Held Borrow::valueOf(const Expr& e) {
         }
         const int id = object(&x, "", x.loc, false);
         for (int& old : replaces)
-            if (old == id && ids_.count({&x, "#"})) old = ids_[{&x, "#"}];
+            if (old == id && ids_.contains({&x, "#"})) old = ids_[{&x, "#"}];
         info_[(size_t)id].deleter = deleter;
         info_[(size_t)id].replaces = replaces;
         countAlloc(x, id);
@@ -250,7 +250,7 @@ Held Borrow::valueOf(const Expr& e) {
         case EK::SliceOp:
             if (x.kids[0]->type.k == TK::Array) return h;
             h = valueOf(*x.kids[0]);
-            if (x.member.find('l') != std::string::npos) h.interior = true;
+            if (x.member.contains('l')) h.interior = true;
             return h;
         case EK::Member:
             if (x.kids[0]->type.k == TK::Slice && x.member == "ptr") return valueOf(*x.kids[0]);

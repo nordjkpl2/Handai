@@ -135,8 +135,8 @@ void joinCppNames(std::vector<Token>& t, const std::set<std::string>& types, con
             continue;
         }
         const bool leading = scopeAt(t, i) && at(t, i + 2).k == T::Ident &&
-                             (out.empty() || (out.back().k != T::Ident || kNotNames.count(out.back().text)));
-        if (!leading && (t[i].k != T::Ident || kNotNames.count(t[i].text))) {
+                             (out.empty() || (out.back().k != T::Ident || kNotNames.contains(out.back().text)));
+        if (!leading && (t[i].k != T::Ident || kNotNames.contains(t[i].text))) {
             out.push_back(t[i++]);
             continue;
         }
@@ -150,16 +150,16 @@ void joinCppNames(std::vector<Token>& t, const std::set<std::string>& types, con
             const std::string part = at(t, j).text;
             name += part;
             j++;
-            const bool ours = part == "owned" && !templates.count(part);  // `owned<T>` is hn's own
+            const bool ours = part == "owned" && !templates.contains(part);  // `owned<T>` is hn's own
             if (ours && at(t, j).text == "<") splitShift(t, j);  // `owned<std::vector<int>>`
-            if (at(t, j).text == "<" && !at(t, j).nl && !kTypes.count(part) && !ours) {
+            if (at(t, j).text == "<" && !at(t, j).nl && !kTypes.contains(part) && !ours) {
                 const size_t e = closingAngle(t, j);
-                bool take = e && (name.find("::") != std::string::npos || templates.count(part) || kCasts.count(part));
+                bool take = e && (name.contains("::") || templates.contains(part) || kCasts.contains(part));
                 if (e && !take) {  // `vector<int> v`: arguments that can only be types, and what may follow them
                     bool typed = false, all = true;
                     for (size_t k = j + 1; k < e; k++) {
                         if (t[k].k != T::Ident) continue;
-                        if (kTypes.count(t[k].text) || types.count(t[k].text) || scopeAt(t, k + 1)) typed = true;
+                        if (kTypes.contains(t[k].text) || types.contains(t[k].text) || scopeAt(t, k + 1)) typed = true;
                         else if (!scopeAt(t, k - 2) && t[k].text != "const") all = false;
                     }
                     const Token& n = at(t, e + 1);
@@ -175,7 +175,7 @@ void joinCppNames(std::vector<Token>& t, const std::set<std::string>& types, con
                     j = e + 1;
                 }
             }
-            if (scopeAt(t, j) && at(t, j + 2).k == T::Ident && !kNotNames.count(at(t, j + 2).text)) {
+            if (scopeAt(t, j) && at(t, j + 2).k == T::Ident && !kNotNames.contains(at(t, j + 2).text)) {
                 name += "::";
                 j += 2;
                 continue;

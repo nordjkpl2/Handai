@@ -22,11 +22,11 @@ std::set<std::string> Parser::changingMacros() const {
         if (ifs || braces || (d != "define" && d != "undef")) continue;
         const std::string name = macroName(x.text);
         if (d == "undef") {
-            if (defined.count(name)) changing.insert(name);
+            if (defined.contains(name)) changing.insert(name);
             undone.insert(name);
         } else {
             auto it = defined.find(name);
-            if (it != defined.end() && (it->second != x.text || undone.count(name))) changing.insert(name);
+            if (it != defined.end() && (it->second != x.text || undone.contains(name))) changing.insert(name);
             defined[name] = x.text;
         }
     }
@@ -67,9 +67,9 @@ size_t Parser::pastGroup(size_t k) const {
 // `FOREACH(x, list) {`: a call cannot be followed by a block, so this is a macro that heads one.
 
 bool Parser::macroBlockAhead() const {
-    if (cur().k != T::Ident || kKeywords.count(cur().text) || kTypeWords.count(cur().text)) return false;
+    if (cur().k != T::Ident || kKeywords.contains(cur().text) || kTypeWords.contains(cur().text)) return false;
     const size_t k = pastGroup(1);
-    return k && at(k).text == "{" && (!at(k).nl || macros_.count(cur().text));
+    return k && at(k).text == "{" && (!at(k).nl || macros_.contains(cur().text));
 }
 
 // Names a macro invocation mentions: it may declare them.
@@ -78,7 +78,7 @@ std::vector<std::string> Parser::mentioned(size_t from, size_t to) const {
     std::vector<std::string> out;
     for (size_t i = from; i < to; i++) {
         const Token& x = t_[i];
-        if (x.k != T::Ident || kKeywords.count(x.text) || kTypeWords.count(x.text)) continue;
+        if (x.k != T::Ident || kKeywords.contains(x.text) || kTypeWords.contains(x.text)) continue;
         if (i > from && (t_[i - 1].text == "." || t_[i - 1].text == "->")) continue;
         if (i + 1 < t_.size() && t_[i + 1].text == "(") continue;
         out.push_back(x.text);
@@ -122,8 +122,8 @@ void Parser::noteMacro(const std::string& text) {
     std::istringstream body(text.substr(e));  // only qualifiers (or nothing): not part of a type
     std::string w;
     while (body >> w)
-        if (!kQualWords.count(w) && w != "static" && w != "extern" && w.rfind("__declspec(", 0) != 0 &&
-            w.rfind("__attribute__((", 0) != 0)
+        if (!kQualWords.contains(w) && w != "static" && w != "extern" && !w.starts_with("__declspec(") &&
+            !w.starts_with("__attribute__(("))
             return;
     declareQualMacro(name);
 }
@@ -170,7 +170,7 @@ void Parser::includeLocal(const std::string& text, Program& prog) {
 // A line (or struct member) that is only a macro: `NAME` or `NAME(...)`.
 
 bool Parser::macroLine() const {
-    if (cur().k != T::Ident || !macros_.count(cur().text)) return false;
+    if (cur().k != T::Ident || !macros_.contains(cur().text)) return false;
     size_t k = 1;
     if (at(k).text == "(") {
         int depth = 0;
@@ -188,7 +188,7 @@ bool Parser::macroLine() const {
 
 std::string Parser::rawGroup() {
     std::string out = t_[p_++].text;
-    while (cur().k == T::Ident && at(0).text != "(" && (kQualWords.count(cur().text) || cur().text == "goto"))
+    while (cur().k == T::Ident && at(0).text != "(" && (kQualWords.contains(cur().text) || cur().text == "goto"))
         out += " " + t_[p_++].text;
     if (!isP("(") || cur().nl) return out;
     int depth = 0;

@@ -20,7 +20,7 @@ StmtP Parser::parseBlock() {
 // call, `defer = 1` an assignment, and a program with its own `defer` type or macro is left alone.
 bool Parser::atDefer() const {
     if (!isId("defer") && !isId("_Defer")) return false;
-    if (macros_.count(cur().text) || isKnownTypedef(cur().text)) return false;
+    if (macros_.contains(cur().text) || isKnownTypedef(cur().text)) return false;
     return at(1).text == "{" || (at(1).k == T::Ident && !at(1).nl);
 }
 
@@ -74,9 +74,11 @@ StmtP Parser::withInit(StmtP init, StmtP s) {
 
 // In C++, what hn cannot read goes to the C++ compiler as written.
 StmtP Parser::parseStmt() {
-    if (!cpp_) return parseStmtC();
-    if (isId("try") && at(1).text == "{") return cppTry();
-    if (isId("using")) return cppRaw(false);
+    // `check(short, 8, v, +)`: a macro call that only means something expanded goes to the C compiler as written
+    const bool macroCall = cur().k == T::Ident && at(1).text == "(" && defs_.contains(cur().text);
+    if (!cpp_ && !macroCall) return parseStmtC();
+    if (cpp_ && isId("try") && at(1).text == "{") return cppTry();
+    if (cpp_ && isId("using")) return cppRaw(false);
     // `auto [a, b] = ...`: C would read `auto[..]`, an element of `auto`
     size_t k = isId("const") || isId("static") || isId("constexpr") ? 1 : 0;
     if (at(k).text == "auto") {
@@ -126,7 +128,7 @@ StmtP Parser::parseStmtC0() {
         return s;
     }
     // `arena a(size)`: contextual like `parfor`. Read as `hn_arena a = make(size); defer free(&a)`.
-    if (isId("arena") && at(1).k == T::Ident && at(2).text == "(" && !macros_.count("arena") &&
+    if (isId("arena") && at(1).k == T::Ident && at(2).text == "(" && !macros_.contains("arena") &&
         !isKnownTypedef("arena") && !isTagName("arena")) {
         p_++;
         auto g = mkS(SK::Group, loc);
@@ -158,7 +160,7 @@ StmtP Parser::parseStmtC0() {
             endStmt();
             return s;
         }
-        if (at(1).k == T::Punct && at(1).text == ":" && !kKeywords.count(w)) {
+        if (at(1).k == T::Punct && at(1).text == ":" && !kKeywords.contains(w)) {
             p_ += 2;
             auto s = mkS(SK::Label, loc);
             s->name = w;
@@ -177,7 +179,7 @@ StmtP Parser::parseStmtC0() {
         if (w == "break" || w == "continue") {
             p_++;
             auto s = mkS(w == "break" ? SK::Break : SK::Continue, loc);
-            if (cur().k == T::Ident && !cur().nl && !kKeywords.count(cur().text)) s->name = t_[p_++].text;  // C2y
+            if (cur().k == T::Ident && !cur().nl && !kKeywords.contains(cur().text)) s->name = t_[p_++].text;  // C2y
             endStmt();
             return s;
         }
@@ -310,7 +312,7 @@ StmtP Parser::rangeFor(StmtP s, bool par) {
     d->name = expectIdent("the loop variable");
     expectP(":");
     d->isConst = std::find(words.begin(), words.end(), "const") != words.end();
-    const bool onlyQuals = std::all_of(words.begin(), words.end(), [](const std::string& w) { return kQualWords.count(w) > 0; });
+    const bool onlyQuals = std::all_of(words.begin(), words.end(), [](const std::string& w) { return kQualWords.contains(w); });
     s->byRef = amp || (!sawAuto_ && onlyQuals && !ptr);
     if (!onlyQuals) d->type = baseType(words, ptr);
     s->e = parseExpr();

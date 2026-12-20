@@ -63,7 +63,7 @@ Origins Borrow::call(Expr& e) {
 bool Borrow::closure(const Expr& e) const {
     const Expr& x = stripCasts(e);
     if (isLambda(x)) return true;
-    if (x.k == EK::Ident) return x.var && closures_.count(x.var) > 0;
+    if (x.k == EK::Ident) return x.var && closures_.contains(x.var);
     if (x.k == EK::Raw) {
         for (auto& k : x.kids)
             if (closure(*k)) return true;
@@ -81,7 +81,7 @@ bool Borrow::containerStore(Expr& e) {
     static const std::set<std::string> keepers = {"push_back", "emplace_back", "push_front", "emplace_front", "push",
                                                   "emplace", "insert", "insert_or_assign", "try_emplace", "assign"};
     Expr& callee = *e.kids[0];
-    if (!P_.cpp || e.target || callee.k != EK::Member || !keepers.count(callee.member)) return false;
+    if (!P_.cpp || e.target || callee.k != EK::Member || !keepers.contains(callee.member)) return false;
     Expr& base = *callee.kids[0];
     const Origins into = callee.text == "->" ? eval(base) : place(base);
     const Expr* root = &base;
@@ -112,11 +112,11 @@ void Borrow::stashed(Expr& e, const Summary& s, const std::vector<Origins>& args
         // follow what it holds, as after `g = p` or `tab[2] = p`; in `tab[i] = p`, `i` is what we pass for it
         std::string path = left.second;
         bool known = !path.empty() || global->type.ptrlike();
-        if (path.find('\1') != std::string::npos) {
+        if (path.contains('\1')) {
             known = false;
             for (size_t j = 0; e.target && j < e.target->params.size() && j + 1 < e.kids.size(); j++) {
                 const VarInfo* index = e.target->params[j].var;
-                if (!index || path.rfind("[" + indexTag(index), 0) != 0 || path.find(']') != path.size() - 1) continue;
+                if (!index || !path.starts_with("[" + indexTag(index)) || path.find(']') != path.size() - 1) continue;
                 const Expr& at = stripCasts(*e.kids[j + 1]);
                 long long k = 0;
                 if (constant(at, k)) path = "[" + std::to_string(k) + "]";
@@ -161,7 +161,7 @@ bool Borrow::disjoint(const Expr& a, const Expr& b) const {
     for (size_t i = 0; i < pa.size() && i < pb.size(); i++)
         if (pa[i] != pb[i]) {
             const Type& t = va->type;
-            return !(t.k == TK::Other && t.c.rfind("union ", 0) == 0);
+            return !(t.k == TK::Other && t.c.starts_with("union "));
         }
     return false;
 }
@@ -180,7 +180,7 @@ void Borrow::exclusive(Expr& e, const Func& f, const std::vector<Origins>& args,
                 if (f.params[j].mode == PMode::Mut && j < i) continue;  // reported once
                 if (disjoint(*e.kids[i + 1], *e.kids[j + 1])) continue;
                 for (const Origin& o : args[i])
-                    if (args[j].count(o)) {
+                    if (args[j].contains(o)) {
                         err(e.kids[j + 1]->loc, q(o.root) + " is passed as 'mut' and used again in the same call");
                         break;
                     }
@@ -228,7 +228,7 @@ Origins Borrow::cCall(Expr& e) {
     }
     Origins r;
     const bool harmless = keepsNothing(name) || name == "realloc";
-    const bool macro = !name.empty() && P_.headerMacros.count(name) > 0;
+    const bool macro = !name.empty() && P_.headerMacros.contains(name);
     for (size_t i = 1; i < e.kids.size(); i++) {
         Expr& a = *e.kids[i];
         if (name == "offsetof") break;
@@ -252,7 +252,7 @@ Origins Borrow::cCall(Expr& e) {
             for (const Place& r : {root, address ? root : home(root)})
                 for (auto it = s_.p.begin(); it != s_.p.end();)
                     it = it->first.first == r.first && it->first.second.size() > r.second.size() &&
-                                 it->first.second.compare(0, r.second.size(), r.second) == 0
+                                 it->first.second.starts_with(r.second)
                              ? s_.p.erase(it)
                              : std::next(it);
     }

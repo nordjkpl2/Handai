@@ -101,7 +101,7 @@ Origins Borrow::evalValue(Expr& e) {
                 return e.type.k == TK::Array ? mem : readFrom(mem, e.type);
             }
             const Origins r = eval(*e.kids[0]);
-            if (e.text.compare(0, 6, "delete") == 0 || e.text == "throw ") escapeHeap(*e.kids[0]);
+            if (e.text.starts_with("delete") || e.text == "throw ") escapeHeap(*e.kids[0]);
             if (e.text == "++" || e.text == "--") movedAlong(*e.kids[0]);
             return e.text == "++" || e.text == "--" ? r : Origins{};
         }

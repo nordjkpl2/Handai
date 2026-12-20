@@ -25,8 +25,8 @@ void joinMemory(Flow& r, const Flow& b) {
         if (it == r.o.end()) { r.o[id] = y; continue; }
         Obj& x = it->second;
         // paths where it's unreferenced or NULL say nothing about its state
-        if (!inB.count(id) || y.absent) { x.lastLine = std::max(x.lastLine, y.lastLine); continue; }
-        if (!inA.count(id) || x.absent) { const int line = x.lastLine; x = y; x.lastLine = std::max(line, y.lastLine); continue; }
+        if (!inB.contains(id) || y.absent) { x.lastLine = std::max(x.lastLine, y.lastLine); continue; }
+        if (!inA.contains(id) || x.absent) { const int line = x.lastLine; x = y; x.lastLine = std::max(line, y.lastLine); continue; }
         if (x.life != y.life) x.life = Life::Maybe;
         if (!x.freedAt.line) { x.freedAt = y.freedAt; x.freedBy = y.freedBy; }
         x.escaped |= y.escaped;
@@ -54,7 +54,7 @@ void joinMemory(Flow& r, const Flow& b) {
         if (x.releases != y.releases) x.releases.clear();
     }
     for (auto& [place, x] : r.p)
-        if (!b.p.count(place)) {
+        if (!b.p.contains(place)) {
             x.unknown = true;
             x.null = false;
             x.releases.clear();
@@ -137,7 +137,7 @@ bool keepsNothing(const std::string& n) {
         "atoi", "atol", "atoll", "atof", "strtol", "strtoul", "strtoll", "strtoull", "strtod", "strtof",
         "qsort", "bsearch", "fopen", "remove", "rename", "getenv", "system", "assert", "read", "write",
         "isalpha", "isdigit", "isspace", "toupper", "tolower", "sizeof", "offsetof", "va_arg", "va_start", "va_end"};
-    return names.count(n) > 0;
+    return names.contains(n);
 }
 
 bool isLambda(const Expr& e) { return e.k == EK::Raw && !e.text.empty() && e.text[0] == '['; }
@@ -151,7 +151,7 @@ bool keepsPointers(const Type& t) {
     if (a == std::string::npos) return false;
     const std::string args = t.c.substr(a);
     for (const char* w : {"*", "function<", "string_view", "span<", "reference_wrapper<"})
-        if (args.find(w) != std::string::npos) return true;
+        if (args.contains(w)) return true;
     return false;
 }
 
@@ -167,7 +167,7 @@ bool neverReturns(const std::string& n) {
 }
 
 bool mentions(const Expr& e, const std::set<const VarInfo*>& vars) {
-    if (e.k == EK::Ident && e.var && vars.count(e.var)) return true;
+    if (e.k == EK::Ident && e.var && vars.contains(e.var)) return true;
     for (auto& k : e.kids)
         if (k && mentions(*k, vars)) return true;
     return false;
@@ -175,9 +175,9 @@ bool mentions(const Expr& e, const std::set<const VarInfo*>& vars) {
 
 bool mentions(const Stmt& s, const std::set<const VarInfo*>& vars) {
     if ((s.e && mentions(*s.e, vars)) || (s.step && mentions(*s.step, vars))) return true;
-    if (s.k == SK::Decl && s.var && vars.count(s.var)) return true;
+    if (s.k == SK::Decl && s.var && vars.contains(s.var)) return true;
     for (const VarInfo* v : s.copied)
-        if (vars.count(v)) return true;
+        if (vars.contains(v)) return true;
     for (auto& c : s.stmts)
         if (mentions(*c, vars)) return true;
     return (s.init && mentions(*s.init, vars)) || (s.body && mentions(*s.body, vars)) || (s.els && mentions(*s.els, vars));
@@ -193,7 +193,7 @@ static bool keptByCpp(const Expr& e, const std::set<const VarInfo*>& vars) {
 // lambda/ctor/copied C++ naming it may hold it past this statement
 bool keptByCpp(const Stmt& s, const std::set<const VarInfo*>& vars) {
     for (const VarInfo* v : s.copied)
-        if (vars.count(v)) return true;
+        if (vars.contains(v)) return true;
     if ((s.e && keptByCpp(*s.e, vars)) || (s.step && keptByCpp(*s.step, vars))) return true;
     for (auto& c : s.stmts)
         if (keptByCpp(*c, vars)) return true;
