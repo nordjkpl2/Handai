@@ -32,8 +32,6 @@ hn [-o out.c] file.hn          emit C only
 hn help   (or hn ?)            list commands
 ```
 
-`using <name>` reads `lib/name.hn`; `lib/` is built into `hn`, a disk `lib/` goes first (`HN_LIB`, beside `hn`, one folder up)
-
 `files`: at most one `.hn` plus any `.c`/`.cpp` (`hn build main.hn legacy.c shim.cpp`); none = `main.hn` or the only `.hn`. `$CC` (default clang), `$CXX` (clang++). `--unchecked` drops slice bounds checks. `build`/`run`/`out` take C compiler options (`-I -D -l -L -std= -O3 -g -march=native ...`); `run` passes what follows `--`: `hn run -O3 main.hn -- input.txt`. C23 use gets `-std=gnu2x` automatically
 
 ### C files
@@ -92,7 +90,7 @@ for (n : names) print("{}\n", n)
 
 ## Memory, in short
 
-No annotations, nothing added: checks stop the build or warn; the exe has only `malloc`/`free`
+No annotations; the exe has only `malloc`/`free`
 
 ```
 struct Buf { int n; }
@@ -110,7 +108,7 @@ c = owned(counter_new(), counter_free)   // counter_free(c) after last use, if n
 counter_hit(c.ptr())                     // raw pointer for C
 ```
 
-Plain `malloc`/`free` behave as C; hn warns on leaks, double free, use after free, and says what to write
+Plain `malloc`/`free` behave as C; hn reports leaks, double free, use after free, and says what to write
 
 ## From C++
 
@@ -132,7 +130,7 @@ struct Id { int n; static Id first() { return Id{1} } }   // Id.first()
 Point &last = points[n - 1]             // alias, no copy
 ```
 
-Struct arguments without `{}` (hn addition): a function whose only parameter is a struct (by value) takes its fields directly. `q.send(id, cost)` is `q.send((Job){id, cost})`, so the same C. One argument is passed as written
+Struct arguments without `{}` (hn addition): a function whose only parameter is a struct (by value) takes its fields directly. `q.send(id, cost)` is `q.send((Job){id, cost})`. One argument is passed as written
 
 ## Leaving blocks (C2y)
 
@@ -167,11 +165,10 @@ PERF: one function per type and order, comparator inlined, in place, no allocati
 ## Syntax rules (decided)
 
 - **C behavior unchanged.** Valid C keeps its meaning (by-value params, `int xs[]` = pointer, `malloc`/`free`, UB where unchecked). New words (`mut`, `take`, `vec`, `owned`, `using`, `soa`...) are contextual: C using them as names still compiles
-- **C syntax stays:** `struct`, `union`, `enum`, pointers, function pointers, `for(;;)`, `switch` with `break`
 - **`;` optional at end of line.** Newline ends a statement; `;` for two on one line. A line continues the previous one when C reads it so: it starts with `(`, `[`, a binary operator, or a `++`/`--` with no operand after it. Otherwise it is a new statement. A line starting with `+ - * &` that goes on the one before gets an optional warning (purple on a terminal); valid C, nothing changes. PERF: zero, compile time
 - **Imports:** `#include <x.h>`, or `include <stdio.h><stdlib.h> "mine.h"` (no `#`, several per line, one `#include` each); `using <std><string><data>` for hn packages. PERF: zero
   - **Each file imports what it calls.** For `<std>` a missing `using` only warns and is added (`lib/core/auto.hn`; `#pragma hn` names `print`, `write`, `sort`...). Your own name wins
-  - Packages are hn source in `lib/` compiled with your program. PERF: only used parts copied, inlined like your code
+  - Packages are hn source (`lib/name.hn`) compiled with your program; `lib/` is built into `hn`, a disk `lib/` goes first (`HN_LIB`, beside `hn`, one folder up). PERF: only used parts copied, inlined like your code
   - Extension = language: `<stdio.h>` C, `<foo.hpp>` C++, `<std.hn>` hn. Without it, `using` = hn, `#include` = C/C++
   - Where an `#include` lands in the C: `"x"` (project file) stays where it is written, after the code above it; `<x>` (system header, declarations only) goes to the top, also from inside a function (`#include <stdio.h>` before a `printf` works). PERF: zero, compile time only
   - **Quotes = project file**, next to the caller: `using<std>"teste.hn"` (also `"teste"`, `"sub/teste.hn"`). Name one file to `hn`; each read once; mutual use allowed

@@ -1,0 +1,18 @@
+// C that hn cannot read goes to the C compiler as written, in a function and at file level
+#include <stdio.h>
+#define TWICE 2 *
+typedef int num __attribute__((aligned(8)));
+int g = TWICE 21;
+
+int half() {
+    int v[TWICE 2] = {1, 2, 3, 4}
+    __complex double z = 3.0;
+    double *re = &(__real z);
+    *re = *re + v[3]
+    return (int)*re
+}
+
+int main() {
+    printf("%d %d\n", g, half())
+    return 0
+}

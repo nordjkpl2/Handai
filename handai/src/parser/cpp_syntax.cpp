@@ -96,11 +96,31 @@ bool Parser::constructorAhead() const {
     return n == "." || n == "->" || n == "(" || n == "+" || n == "/";
 }
 
+// Where the body of the `if (..)`, `for (..)`, `else`.. at p_ starts (p_ itself for any other statement). The end of
+// the header's line is not the end of the statement: a `;` there would take the body out of it.
+size_t Parser::bodyAt() const {
+    size_t k = 0;
+    for (;;) {
+        const Token& x = at(k);
+        if (x.k == T::Directive || x.text == "else" || x.text == "do") {
+            k++;
+        } else if (x.k == T::Ident && (x.text == "if" || x.text == "for" || x.text == "while" || x.text == "switch")) {
+            const size_t open = at(k + 1).text == "constexpr" ? k + 2 : k + 1;
+            const size_t end = at(open).text == "(" ? pastGroup(open) : 0;
+            if (!end) return p_ + k;
+            k = end;
+        } else {
+            return p_ + k;
+        }
+    }
+}
+
 // From here to the end of the item or statement, as written.
 StmtP Parser::cppRaw(bool item) {
     auto s = mkS(SK::Directive, cur().loc);
     const size_t from = p_;
     const bool oneLine = !item || isId("using");  // may end at the end of its line, without `;`
+    const size_t body = item ? from : bodyAt();
     int depth = 0;
     while (cur().k != T::Eof) {
         if (isP("(") || isP("[") || isP("{")) {
@@ -120,13 +140,14 @@ StmtP Parser::cppRaw(bool item) {
             break;
         }
         p_++;
-        if (oneLine && !depth && cur().nl) {
+        if (oneLine && !depth && cur().nl && p_ > body) {
             static const std::set<std::string> carries = {"+", "-", "*", "/", "=", ",", "<", ">", "&&", "||",
                                                           ".", "->", ":", "?", "<<", ">>", "{", "(", "&", "|"};
             if (!carries.contains(t_[p_ - 1].text) && !carries.contains(cur().text)) break;
         }
     }
     if (p_ == from) fail("hn cannot read this");
+    s->asWritten = true;
     s->name = sourceOf(from, p_);
     if (s->name.empty() || s->name.back() != ';') s->name += ";";
     s->args = namesIn(from, p_);
@@ -140,6 +161,53 @@ StmtP Parser::cppRaw(bool item) {
             for (size_t k = i + 2; k < p_ && t_[k].text != "]"; k++)
                 if (t_[k].k == T::Ident) s->args.push_back("+" + t_[k].text);
     return s;
+}
+
+// The same in a C program, with a warning. A bracket left open is a typo, not C that hn does not know: `why` stands.
+StmtP Parser::cRaw(bool item, const CompileError& why) {
+    const size_t from = p_;
+    int depth = 0, ifs = 0;
+    StmtP s;
+    try {
+        s = cppRaw(item);
+    } catch (const CompileError&) {
+        throw why;
+    }
+    for (size_t i = from; i < p_; i++) {
+        const std::string& x = t_[i].text;
+        if (t_[i].k == T::Directive) {
+            const std::string d = directiveWord(x);
+            ifs += d.starts_with("if") ? 1 : d == "endif" ? -1 : 0;
+        }
+        if (t_[i].k == T::Punct) depth += x == "(" || x == "[" || x == "{" ? 1 : x == ")" || x == "]" || x == "}" ? -1 : 0;
+    }
+    if (depth || (item && ifs)) throw why;  // file level: items move, so an #if must not be cut in two
+    warnings_.push_back({false, why.loc, "hn cannot read this, so it goes to the C compiler as written, unchecked: " + why.msg});
+    return s;
+}
+
+// C of the file level that hn could not read: types go among the types, the rest after the globals. The names it
+// may declare (outside its braces and parameters) are known from here on, as macros are.
+void Parser::placeRawItem(size_t from, StmtP raw, Program& prog) {
+    int depth = 0;
+    std::string last;
+    for (size_t i = from; i < p_; i++) {
+        const Token& x = t_[i];
+        if (x.text == "(" || x.text == "[" || x.text == "{") depth++;
+        else if (x.text == ")" || x.text == "]" || x.text == "}") depth--;
+        if (x.k != T::Ident || kKeywords.contains(x.text) || kTypeWords.contains(x.text)) continue;
+        if (depth && t_[i - 1].text != "*") continue;
+        macros_.insert(x.text);
+        last = x.text;
+    }
+    const bool isTypedef = t_[from].text == "typedef";
+    const bool tag = t_[from].text == "struct" || t_[from].text == "union" || t_[from].text == "enum";
+    if (isTypedef) {
+        macros_.erase(last);
+        declareType(last, TK::Other, last, false);
+    }
+    const bool onlyType = tag && p_ - from > 2 && t_[p_ - 1].text == ";" && t_[p_ - 2].text == "}" && t_[from + 2].text == "{";
+    (isTypedef || onlyType ? prog.types : prog.rawFuncs).push_back(std::move(raw));
 }
 
 // `try { } catch (const E& e) { }`: the blocks are read as any other.

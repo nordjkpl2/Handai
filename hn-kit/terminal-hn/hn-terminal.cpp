@@ -20,7 +20,13 @@ int main() {
     wchar_t cwd[MAX_PATH];
     std::wstring folder(cwd, GetCurrentDirectoryW(MAX_PATH, cwd));
 
-    std::wstring path = L"" HN_BIN_DIR ";" HN_CC_DIR ";" HN_CMAKE_DIR;
+    std::wstring bin = L"" HN_BIN_DIR;
+    wchar_t self[MAX_PATH];
+    std::wstring own(self, GetModuleFileNameW(nullptr, self, MAX_PATH));
+    own.resize(own.rfind(L'\\'));
+    // portable build only: elsewhere an hn.exe beside this launcher may be a project's own file
+    if (bin == L".") bin = own;
+    std::wstring path = bin + L";" HN_CC_DIR ";" HN_CMAKE_DIR;
     for (wchar_t& c : path)
         if (c == L'/') c = L'\\';
     SetEnvironmentVariableW(L"PATH", (path + L";" + env(L"PATH")).c_str());

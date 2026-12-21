@@ -1,5 +1,6 @@
 #!/bin/sh
 # Packs this folder as a .vsix and installs it in VSCodium (or $EDITOR_CLI, e.g. code). Windows, Git Bash.
+# With VSIX_OUT=file.vsix it only writes that file.
 set -e
 src=$(cd "$(dirname "$0")" && pwd)
 ver=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$src/package.json")
@@ -33,6 +34,7 @@ cat > "$stage/[Content_Types].xml" <<EOF
 EOF
 cd "$stage"
 /c/Windows/System32/tar.exe --format zip -cf handainan.vsix extension.vsixmanifest "[Content_Types].xml" extension
-"${EDITOR_CLI:-codium}" --install-extension handainan.vsix --force
+if [ -n "$VSIX_OUT" ]; then cp handainan.vsix "$VSIX_OUT"
+else "${EDITOR_CLI:-codium}" --install-extension handainan.vsix --force; fi
 cd "$src"
 rm -rf "$stage"

@@ -301,14 +301,16 @@ void Sema::stmt(Stmt& s, Func* fn) {
         case SK::RangeFor: rangeFor(s, fn); break;
         case SK::Directive: {
             directive(s.name);
-            for (const std::string& n : s.args) {  // C++ written as it is
+            for (const std::string& n : s.args) {  // C or C++ written as it is
                 if (n[0] == '+') declare(n.substr(1), {TK::Unknown, "auto"}, s.loc, false);
                 else if (Var* v = find(n)) {
                     v->used = true;
                     if (v->info->type.k == TK::Owned && !v->info->isGlobal)
-                        err(s.loc, "C++ copied as written cannot use the owned<T> '" + n +
+                        err(s.loc, std::string(P_.cpp ? "C++" : "C") + " copied as written cannot use the owned<T> '" + n +
                                        "' (hn cannot see how long it is kept): use a plain pointer to it");
                     s.copied.push_back(v->info);
+                } else if (s.asWritten && !P_.cpp && fn && !findFunc(n, s.loc) && !macros_.contains(n) && !isKnownTypedef(n)) {
+                    declare(n, Type{}, s.loc, false);  // it may declare n: the C compiler knows
                 }
             }
             if (!fn || s.name.empty() || s.name[0] != '#') break;

@@ -74,16 +74,16 @@ StmtP Parser::withInit(StmtP init, StmtP s) {
     return b;
 }
 
-// In C++, what hn cannot read goes to the C++ compiler as written.
+// What hn cannot read goes to the C or C++ compiler as written.
 StmtP Parser::parseStmt() {
     // `check(short, 8, v, +)`: a macro call that only means something expanded goes to the C compiler as written
     const bool macroCall = cur().k == T::Ident && at(1).text == "(" && defs_.contains(cur().text);
-    if (!cpp_ && !macroCall) return parseStmtC();
+    if (!cpp_ && !copyUnread_ && !macroCall) return parseStmtC();
     if (cpp_ && isId("try") && at(1).text == "{") return cppTry();
     if (cpp_ && isId("using")) return cppRaw(false);
     // `auto [a, b] = ...`: C would read `auto[..]`, an element of `auto`
     size_t k = isId("const") || isId("static") || isId("constexpr") ? 1 : 0;
-    if (at(k).text == "auto") {
+    if (cpp_ && at(k).text == "auto") {
         k++;
         if (at(k).text == "&" || at(k).text == "&&") k++;
         if (at(k).text == "[") return cppRaw(false);
@@ -93,13 +93,13 @@ StmtP Parser::parseStmt() {
     const size_t hides = hidden_.size();
     try {
         return parseStmtC();
-    } catch (const CompileError&) {
+    } catch (const CompileError& e) {
         p_ = start;
         blockDepth_ = depth;
         hidden_.resize(hides);
         pending_.clear();
         loopLabel_.clear();
-        return cppRaw(false);
+        return cpp_ || macroCall ? cppRaw(false) : cRaw(false, e);
     }
 }
 
@@ -380,6 +380,10 @@ StmtP Parser::asBlock(StmtP s) {
 // `if (0) label: stmt`: the label is a statement of its own here, so the one after it joins it in the body
 // (else only the label would be the body and `stmt` would always run).
 StmtP Parser::parseBody() {
+    if (cur().k == T::Directive) {  // braces around it would hold half of an #if
+        const std::string d = directiveWord(cur().text);
+        if (d.starts_with("if") || d.starts_with("el") || d == "endif") fail("the body of a statement starts at a #" + d);
+    }
     StmtP s = parseStmt();
     if (s->k != SK::Label || isP("}") || cur().k == T::Eof) return asBlock(std::move(s));
     auto b = mkS(SK::Block, s->loc);

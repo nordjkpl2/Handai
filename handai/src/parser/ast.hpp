@@ -171,6 +171,7 @@ struct Stmt {
     ExprP bits;                // Decl in a struct: bit-field width
     StmtP anon;                // Decl in a struct without a name: the anonymous struct/union
     VarInfo* var = nullptr;    // Decl
+    bool asWritten = false;      // Directive: code hn could not read, copied for the C/C++ compiler
     std::vector<const VarInfo*> copied;  // Directive: the variables named by C++ copied as written
     std::string guard, endif;  // file level, inside #if: the directive lines that wrap this item
     int seg = 0;               // file level: the part of the file it is in (Program::segs)

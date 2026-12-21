@@ -1,4 +1,4 @@
-<img src="hn-kit\vscode-hn\icons\hn.svg" width="80" height="80"/>
+<div align="center">
 <div align="left">
   <img src="https://img.shields.io/github/contributors/nordjkpl2/Handai?style=flat-square&color=D93636"/>
   <img src="https://img.shields.io/github/commit-activity/m/nordjkpl2/Handai?style=flat-square&color=F5C542"/>
@@ -6,9 +6,23 @@
   <img src=https://img.shields.io/github/forks/nordjkpl2/Handai?style=flat-square&color=F5C542/>
   <img src=https://img.shields.io/github/issues/nordjkpl2/Handai?style=flat-square/>
   <img src=https://img.shields.io/github/languages/code-size/nordjkpl2/Handai?style=flat-square/>
+  <img src="hn-kit\vscode-hn\icons\hn.svg" width="80" height="80"?style=flat-square&color=D93636/>
+<div align="left">
 </div>
 
-Abstração de c/c++ removendo coisas desnecessárias do padrão iso/de linguagem como ;, print só com "", falta de include, enum só com virgula mesmo sendo quebra de linha, código fora de função, %d %i aleatorios (hn usa {} (variavel surge dentro) ), conseguir declarar váriavel sem precisar declarar tipo toda hora como vida = 0, conseguir criar função sem precisar declarar o tipo toda hora, poluição visual incrementando recursos de linguagem high-level
+  <details>
+  <summary><b>/Libs</b></summary>
+
+```text
+💻 Clang C
+```
+
+  </details>
+
+  <details>
+  <summary><b>/Objetivo</b></summary>
+
+> Abstração de c/c++ removendo coisas desnecessárias do padrão iso/de linguagem como ;, print só com "", falta de include, enum só com virgula mesmo sendo quebra de linha, código fora de função, %d %i aleatorios (hn usa {} (variavel surge dentro) ), conseguir declarar váriavel sem precisar declarar tipo toda hora como vida = 0, conseguir criar função sem precisar declarar o tipo toda hora, poluição visual incrementando recursos de linguagem high-level
 
 você consegue escrever
 
@@ -24,16 +38,33 @@ print(print aqui)
 
 que compila
 
-# Peso
+</details>
 
+
+  <details>
+  <summary><b>/Peso</b></summary>
+    
 só o Runtime que vc usa
 
-# Maluquices
+</details>
 
-Sim eu adicionei borrow checker (analisador de problemas de memoria) e coisas que eu gosto que fazem sentido com o objetivo kkkkkkkkk
+  <details>
+  <summary><b>/Development</b></summary>
 
-não boto fé que vai ter alguém que vai consumir / ver esse código então ta tudo em portugues mesmo
+  <div align="left">
 
-caso achar um bug/ou ter código pra juntar envia em issues, você tem autorização total pra usar ou melhorar o código usando ia
+```text
+(10%) █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+```
 
-algumas coisas prontas igual o c++, como threads simd, foco na velocidade de execução
+<div align="center">
+
+- [x] 0 — syntax
+- [ ] 1 — ""100%"" aproxx for C Code
+- [ ] 2 — ""100%"" aproxx for C++ Code
+- [ ] 3 — Borrow Checker full working
+- [ ] 4 — Libs/
+- [ ] 5 — full working --emit=c++ to c projects and c for c++
+
+</div>
+</div>

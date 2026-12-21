@@ -49,6 +49,7 @@ StmtP Parser::parseDecl(bool inFor, std::vector<std::string>* wordsIn, bool isSt
         d->attrs = trailingAttrs();
         if (cpp_ && !cur().nl && (isP("(") || isP("{"))) d->e = cppArgs(mk(EK::Raw, nloc, ""));  // `T x(a, b)`
         if (isP("(") && blockDepth_ > 0 && !wordsIn && group->stmts.empty()) {
+            if (at(pastGroup(0)).text == "{") fail("nested functions are a GNU extension that only gcc has");
             // `extern void abort(void);` in a body: a prototype, kept for the C compiler as written
             while (!isP(";") && cur().k != T::Eof && !cur().nl) p_++;
             auto raw = mkS(SK::Directive, loc);

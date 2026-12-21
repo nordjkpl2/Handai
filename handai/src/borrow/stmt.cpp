@@ -69,8 +69,8 @@ void Borrow::stmt(Stmt& s) {
             }
             s_.live = false;
             break;
-        case SK::Directive:  // inline asm may write any variable it names
-            if (s.name.contains("asm"))
+        case SK::Directive:  // inline asm, or C copied as written, may write any variable it names
+            if (s.name.contains("asm") || (s.asWritten && !P_.cpp))
                 for (auto& [p, h] : s_.p)
                     if (s.name.contains(p.first->name)) h.given = Given::Yes, h.null = false;
             break;

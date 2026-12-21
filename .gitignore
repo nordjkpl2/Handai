@@ -8,6 +8,10 @@ bench/
 .cache/
 build/
 .build
+build-cpp/
+hn.exe
+*.exe
+.exe
 build2/
 .build2
 build3/

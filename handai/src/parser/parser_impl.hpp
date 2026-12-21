@@ -60,6 +60,7 @@ public:
     bool module_ = false;
     const CHeaders* headerTypes_ = nullptr;
     bool cpp_ = false;
+    bool copyUnread_ = false;
     const std::string* text_ = nullptr;
     std::vector<Diag> warnings_;
 
@@ -227,7 +228,10 @@ private:
     void skipBalanced();
     bool cppItemAhead(bool& isFunction) const;
     bool constructorAhead() const;
+    size_t bodyAt() const;
     StmtP cppRaw(bool item);
+    StmtP cRaw(bool item, const CompileError& why);
+    void placeRawItem(size_t from, StmtP raw, Program& prog);
     StmtP cppTry();
     ExprP cppPrimary();
     ExprP cppArgs(ExprP e);

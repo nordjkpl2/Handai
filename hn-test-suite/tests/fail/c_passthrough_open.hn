@@ -1,0 +1,6 @@
+// expect-error: missing '}'
+int main() {
+    x = 3
+    if (x) {
+    return x
+}

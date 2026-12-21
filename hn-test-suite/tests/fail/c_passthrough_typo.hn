@@ -1,0 +1,6 @@
+// expect-error: hn cannot read this, so it goes to the C compiler as written, unchecked: expected an expression
+int main() {
+    x = 3
+    x = = 4
+    return x
+}

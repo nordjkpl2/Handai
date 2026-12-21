@@ -13,6 +13,7 @@ namespace hn {
 // `preprocess` reads the headers. `extra`: headers we add ourselves (see driver/autoinclude.hpp).
 using ExtraIncludes = std::map<int, std::vector<std::string>>;
 Program load(const std::string& root, const std::string& source, std::vector<std::string>& files,
-             const Preprocessor& preprocess = {}, const ExtraIncludes& extra = {}, bool emitCpp = false);  // emitCpp: C++ output even for plain C
+             const Preprocessor& preprocess = {}, const ExtraIncludes& extra = {}, bool emitCpp = false,  // emitCpp: C++ output even for plain C
+             const std::vector<std::string>& flags = {});  // the user's compiler flags, for the C++ headers
 
 }  // namespace hn

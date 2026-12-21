@@ -1,0 +1,4 @@
+tests/run/if_body_directive.hn:7:1: warning: hn cannot read this, so it goes to the C compiler as written, unchecked: the body of a statement starts at a #endif
+tests/run/if_body_directive.hn:10:19: warning: hn cannot read this, so it goes to the C compiler as written, unchecked: expected ')'
+tests/run/if_body_directive.hn:13:1: warning: hn cannot read this, so it goes to the C compiler as written, unchecked: the body of a statement starts at a #ifdef
+end

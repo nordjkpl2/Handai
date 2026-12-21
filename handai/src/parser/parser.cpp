@@ -13,6 +13,7 @@ Program parse(const std::vector<Token>& tokens, const std::string& dir, ParseSes
     p.module_ = session.module;
     p.headerTypes_ = session.headerTypes;
     p.cpp_ = session.cpp;
+    p.copyUnread_ = session.copyUnread;
     p.text_ = session.text;
     Program prog = p.program();
     prog.warnings = std::move(p.warnings_);

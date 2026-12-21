@@ -1,0 +1,21 @@
+Handainan (.hn) para Windows x64
+
+1. Instale o MSYS2 (https://www.msys2.org) na pasta padrão, C:\msys64
+2. Abra o "MSYS2 CLANG64" e rode:
+     pacman -S mingw-w64-clang-x86_64-toolchain
+3. Extraia este zip numa pasta fixa e coloque no PATH do Windows:
+     - a pasta extraída
+     - C:\msys64\clang64\bin
+
+Teste: crie ola.hn com a linha abaixo e rode "hn run ola.hn"
+     print("olá\n")
+
+O que vem aqui
+  hn.exe           o compilador (as bibliotecas estão dentro dele)
+  hn-terminal.exe  abre um terminal com hn, clang e cmake prontos; deixe junto do hn.exe
+  handainan.vsix   extensão do VS Code/VSCodium: Extensões > ... > Instalar do VSIX
+  exemplos\        programas de exemplo
+  LICENSE          licença
+
+"hn help" mostra os comandos, "hn --help" mostra as opções.
+CMake só é necessário para o "hn direct".

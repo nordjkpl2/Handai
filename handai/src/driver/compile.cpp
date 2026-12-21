@@ -234,7 +234,7 @@ bool compileHn(const std::string& in, const std::string& source, bool unchecked,
                 auto it = seen.find(key);
                 if (it == seen.end()) it = seen.emplace(key, preprocess(probe, dirs, flags, true)).first;
                 return it->second;
-            }, extra, emitCpp);
+            }, extra, emitCpp, flags);
         } catch (const CompileError& e) {
             printDiag(files[(size_t)e.loc.file], e.loc, true, e.msg);
             return false;

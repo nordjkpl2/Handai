@@ -38,7 +38,7 @@ std::string visible(const std::string& full, const std::set<std::string>& used) 
 
 }  // namespace
 
-void cppHeaderNames(const std::vector<Source>& sources, std::set<std::string>& types, std::set<std::string>& templates,
+void cppHeaderNames(const std::vector<Source>& sources, const std::vector<std::string>& flags, std::set<std::string>& types, std::set<std::string>& templates,
                     std::vector<Diag>& warnings) {
     std::vector<std::string> includes, dirs;
     std::set<std::string> used;
@@ -57,8 +57,11 @@ void cppHeaderNames(const std::vector<Source>& sources, std::set<std::string>& t
     if (includes.empty()) return;
     CppDecls d;
     std::string error;
-    // shortcut: the user's -I/-D are not passed yet (load() does not get them); headers found beside the .hn only
-    if (!readCppHeaders(includes, dirs, {}, d, error)) {
+    std::vector<std::string> reading;  // the flags that change what a header declares
+    for (const std::string& f : flags)
+        for (const char* p : {"-I", "-D", "-U", "-std=", "-m", "-f"})
+            if (f.starts_with(p)) { reading.push_back(f); break; }
+    if (!readCppHeaders(includes, dirs, reading, d, error)) {
         warnings.push_back({false, at, libclang() ? "C++ headers not read, their names stay opaque: " + error
                                                   : "C++ headers not read, their names stay opaque: " + libclangWhy()});
         return;

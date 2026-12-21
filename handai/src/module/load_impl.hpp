@@ -21,7 +21,7 @@ struct Source {
 };
 
 // cpp_headers.cpp: names from the C++ headers the user's files include, by libclang; one warning when it cannot
-void cppHeaderNames(const std::vector<Source>& sources, std::set<std::string>& types, std::set<std::string>& templates,
+void cppHeaderNames(const std::vector<Source>& sources, const std::vector<std::string>& flags, std::set<std::string>& types, std::set<std::string>& templates,
                     std::vector<Diag>& warnings);
 
 // paths.cpp

@@ -1,0 +1,8 @@
+// expect-error: code hn cannot read is not supported yet in a function with owned<T>
+
+int main() {
+    v = owned(5)
+    __complex double z = 3.0;
+    double *re = &(__real z);
+    return *v
+}

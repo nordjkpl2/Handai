@@ -134,8 +134,8 @@ Program Parser::program() {
             const size_t start = p_;
             try {
                 topDecl(prog, false, false);
-            } catch (const CompileError&) {
-                if (!cpp_) throw;
+            } catch (const CompileError& e) {
+                if (!cpp_ && !copyUnread_) throw;
                 p_ = start;
                 blockDepth_ = 0;
                 hidden_.clear();
@@ -143,7 +143,8 @@ Program Parser::program() {
                 prog.funcs.resize(funcs);
                 top_.resize(top);
                 pending_.clear();
-                prog.rawFuncs.push_back(cppRaw(true));
+                if (cpp_) prog.rawFuncs.push_back(cppRaw(true));
+                else placeRawItem(start, cRaw(true, e), prog);
             }
         }
         parseMethods(prog);

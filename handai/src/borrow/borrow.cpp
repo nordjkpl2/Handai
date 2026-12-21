@@ -150,6 +150,7 @@ void Borrow::scan(const Stmt& s, const char*& opaque, bool& hasOwned, bool& hasD
         if (s.e) found = "a computed goto";  // `goto *p`: no telling where it lands
     }
     if ((s.e && hasStmtExpr(*s.e)) || (s.step && hasStmtExpr(*s.step))) found = "({ ... })";
+    if (s.asWritten && !P_.cpp) found = "code hn cannot read";  // it may leave the block
     if (found) { opaque = found; where = s.loc; }
     hasDefer |= s.k == SK::Defer;
     if ((s.k == SK::Decl && P_.owns(s.type)) ||
@@ -160,6 +161,7 @@ void Borrow::scan(const Stmt& s, const char*& opaque, bool& hasOwned, bool& hasD
             hasIf_ = true;
             Loc at = s.stmts[i]->loc;
             if (!ifRegion(s.stmts, i, at)) { opaque = "#if around an owned<T>, a defer or a jump"; where = at; }
+            if (i == s.stmts.size()) break;  // its #endif is inside another statement
         }
         scan(*s.stmts[i], opaque, hasOwned, hasDefer, hasGoto, where);
     }

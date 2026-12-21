@@ -17,7 +17,8 @@ struct ParseSession {
     bool module = false;            // the file is brought in by `using`: it is never a script
     const CHeaders* headerTypes = nullptr;  // asked only where a header typedef changes how something is read
     bool cpp = false;                       // C++ program: see module/cpp_templates.hpp
-    const std::string* text = nullptr;      // C++: the file's source, to copy what is not read
+    bool copyUnread = false;                // C: what hn cannot read goes to the C compiler as written (C++ always)
+    const std::string* text = nullptr;      // the file's source, to copy what is not read
 };
 
 // Throws CompileError on the first syntax error. `dir`: where `#include "x.h"` files are looked for.

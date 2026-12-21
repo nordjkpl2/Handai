@@ -247,7 +247,8 @@ CHeaders headersOf(const std::vector<Source>& sources, const Preprocessor& prepr
 }  // namespace
 
 Program load(const std::string& root, const std::string& source, std::vector<std::string>& files,
-             const Preprocessor& preprocess, const ExtraIncludes& extra, bool emitCpp) {
+             const Preprocessor& preprocess, const ExtraIncludes& extra, bool emitCpp,
+             const std::vector<std::string>& flags) {
     Loader loader(files);
     loader.extra = extra;
     loader.visit(root, source, "");
@@ -280,7 +281,7 @@ Program load(const std::string& root, const std::string& source, std::vector<std
     if (cpp) {
         std::set<std::string> types, templates;
         for (const Source& s : loader.sources) cppNames(s.tokens, types, templates);
-        cppHeaderNames(loader.sources, types, templates, cppWarnings);
+        cppHeaderNames(loader.sources, flags, types, templates, cppWarnings);
         for (Source& s : loader.sources)
             if (s.package.empty()) joinCppNames(s.tokens, types, templates);
     }
@@ -293,6 +294,7 @@ Program load(const std::string& root, const std::string& source, std::vector<std
         const Source& s = loader.sources[id];
         session.module = id != 0;
         session.cpp = cpp && s.package.empty();
+        session.copyUnread = s.package.empty();
         session.text = s.text.empty() ? nullptr : &s.text;
         Program p;
         try {

@@ -1,0 +1,4 @@
+tests/run/c_passthrough.hn:5:15: warning: hn cannot read this, so it goes to the C compiler as written, unchecked: expected ';' or end of line
+tests/run/c_passthrough.hn:8:17: warning: hn cannot read this, so it goes to the C compiler as written, unchecked: expected ']'
+tests/run/c_passthrough.hn:10:27: warning: hn cannot read this, so it goes to the C compiler as written, unchecked: expected ')'
+42 7

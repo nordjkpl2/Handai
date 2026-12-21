@@ -1,0 +1,20 @@
+// the body stays inside its if: an #if or #endif before it, or a header copied as written
+#include <stdio.h>
+int main() {
+    int n = 3;
+#ifndef NOPE
+    if (n == 2)
+#endif
+        printf("wrong 1\n");
+    __complex double z = 0.0;
+    if (*&(__real z))
+        printf("wrong 2\n");
+    if (n == 2)
+#ifdef NOPE
+        printf("a\n");
+#else
+        printf("wrong 3\n");
+#endif
+    printf("end\n");
+    return 0;
+}

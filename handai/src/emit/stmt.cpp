@@ -101,7 +101,7 @@ void Emitter::stmt(const Stmt& s) {
 }
 
 void Emitter::item(const Stmt& s) {
-    if (fn_ && s.k != SK::Group && s.k != SK::Directive) line(s.loc);
+    if (fn_ && s.k != SK::Group && (s.k != SK::Directive || s.asWritten)) line(s.loc);
     if (s.k == SK::Return && !P_.cpp && (!s.dropBefore.empty() || !defers_.empty()) && s.e) {  // the value is computed first
         pad();
         o_ << "{\n";

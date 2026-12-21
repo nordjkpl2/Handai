@@ -52,6 +52,7 @@ std::string Emitter::run(const std::string& src) {
         for (auto& r : P_.rawFuncs) {  // after the globals they may use, before the functions that call them
             if (r->seg != seg) continue;
             macros(r->macros);
+            if (r->asWritten) line(r->loc);
             o_ << r->guard << r->name << "\n" << r->endif;
         }
         declarations[seg] = o_.str();
