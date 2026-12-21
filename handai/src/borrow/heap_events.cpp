@@ -60,7 +60,7 @@ void Borrow::readPlace(const Expr& e) {
     Held* h = heldAt(p);
     if (!h) return;
     if (h->given != Given::Yes && !cond_) {
-        if (heapWarnings_) diag(h->given == Given::No, e.loc, "'" + named(p) + (h->given == Given::No ? "' is used" : "' may be used") +
+        if (heapWarnings_) diag(h->given == Given::No && certain(), e.loc, "'" + named(p) + (h->given == Given::No ? "' is used" : "' may be used") +
                          " before it gets a value: give it one where it is declared");
         if (report_) h->given = Given::Yes;
     }
@@ -93,14 +93,14 @@ void Borrow::readPlace(const Expr& e) {
 void Borrow::derefs(const Expr& pointer, Loc l) {
     if (pointer.type.k == TK::Array) return;
     if (isNullValue(pointer)) {
-        herr(l, "this reaches through NULL");
+        if (heapWarnings_) diag(certain() && !cond_, l, "this reaches through NULL");
         return;
     }
     Place p;
     if (!placeOf(pointer, p)) return;
     Held* h = heldAt(p);
     if (!h || !h->null || cond_) return;
-    herr(l, "'" + named(p) + "' is NULL here: reaching through it crashes (check it, or give it memory first)");
+    if (heapWarnings_) diag(certain(), l, "'" + named(p) + "' is NULL here: reaching through it crashes (check it, or give it memory first)");
     if (report_) h->null = false;
 }
 

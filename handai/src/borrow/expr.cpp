@@ -85,6 +85,11 @@ Origins Borrow::evalValue(Expr& e) {
         }
         case EK::Unary: {
             if (e.text == "&") {
+                if (isOffset(*e.kids[0])) {  // offsetof by hand: only its indexes run
+                    for (const Expr* x = e.kids[0].get(); !isNullValue(*x); x = x->kids[0].get())
+                        if (x->k == EK::Index) eval(*x->kids[1]);
+                    return {};
+                }
                 taking_ = true;
                 const Origins r = place(*e.kids[0]);
                 taking_ = false;

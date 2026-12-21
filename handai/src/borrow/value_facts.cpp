@@ -123,6 +123,12 @@ bool isNullValue(const Expr& e) {
     return (x.k == EK::Ident && !x.var && (x.text == "NULL" || x.text == "nullptr")) || (x.k == EK::Int && x.text == "0");
 }
 
+bool isOffset(const Expr& e) {
+    if (e.k != EK::Member && e.k != EK::Index && !(e.k == EK::Unary && e.text == "*")) return false;
+    const bool through = e.k == EK::Unary || (e.k == EK::Member ? e.text == "->" : e.kids[0]->type.k != TK::Array);
+    return through ? isNullValue(*e.kids[0]) : isOffset(*e.kids[0]);
+}
+
 std::string releaserOf(const std::string& n) {
     static const std::map<std::string, std::string> names = {
         {"malloc", "free"},   {"calloc", "free"},        {"realloc", "free"}, {"strdup", "free"},

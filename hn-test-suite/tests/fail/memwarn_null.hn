@@ -1,4 +1,4 @@
-// expect-error: 'p' is NULL here
+// expect-warning: 'p' is NULL here
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

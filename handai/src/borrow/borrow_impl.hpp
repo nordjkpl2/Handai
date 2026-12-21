@@ -107,6 +107,7 @@ void keepGiven(Flow& into, const Flow& from);
 bool carries(const Type& t);
 const Expr& stripCasts(const Expr& e);
 bool isNullValue(const Expr& e);
+bool isOffset(const Expr& e);  // `((T*)0)->a.b[2]`: a place counted from NULL, whose address reads nothing
 // Called by name, not a variable or one of our functions.
 std::string cName(const Expr& call);
 bool isAlloc(const Expr& e);
@@ -161,6 +162,8 @@ private:
     std::map<std::string, Flow> gotos_;  // by label: the state at the `goto`s that lead there
     int cond_ = 0;  // inside the maybe-evaluated side of && || ?:
     int branch_ = 0;  // inside an `if` or `case`
+    // Runs whenever the function does. Valid C may hold a bad read on a path that never runs: only a warning there.
+    bool certain() const { return !branch_ && jumps_.empty(); }
     bool taking_ = false;  // the place being walked is only having its address taken
     std::vector<ObjInfo> info_;                              // by object id
     std::map<std::pair<const void*, std::string>, int> ids_;  // place of birth -> object id

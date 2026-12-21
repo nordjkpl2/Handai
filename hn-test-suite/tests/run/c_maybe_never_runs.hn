@@ -1,0 +1,24 @@
+// Valid C may hold a bad read on a path that never runs, and offsetof by hand reads nothing
+#include <stdio.h>
+struct s { int i[4]; struct { char f, b[2]; } in; };
+int never;
+int branch(int c) {
+    int x;
+    if (c) return x & 0;
+    return 1;
+}
+int loop() {
+    int *p = 0;
+    for (int i = 0; i < never; i++) *p = i;
+    return 2;
+}
+int main() {
+    int k = 1;
+    printf("%d %d\n", (int)(size_t)&((struct s *)0)->in.b, (int)(size_t)&((struct s *)0)->i[k + 1]);
+    printf("%d %d\n", branch(0), loop());
+    if (never) {
+        int *q = 0;
+        while (*q) ;
+    }
+    return 0;
+}
