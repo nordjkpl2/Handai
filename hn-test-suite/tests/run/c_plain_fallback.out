@@ -1,0 +1,3 @@
+hn: tests/run/c_plain_fallback.hn is plain C, compiled as written. hn stopped at: tests/run/c_plain_fallback.hn:4:1: error: #pragma push_macro/pop_macro: hn moves macros to the top, so their order would change
+tests/run/c_plain_fallback.hn:4:1: warning: memory not checked in this file, hn cannot read this part (it is compiled as written): #pragma push_macro/pop_macro: hn moves macros to the top, so their order would change
+2 11 5 20

@@ -36,6 +36,8 @@ Program Parser::program() {
                 state[macroName(text)] = text;
                 snapshot = std::make_shared<const MacroState>(state);
                 p_++;
+            } else if (d == "pragma" && (text.contains("push_macro") || text.contains("pop_macro"))) {
+                fail("#pragma push_macro/pop_macro: hn moves macros to the top, so their order would change");
             } else if (d == "pragma") {  // order against the types matters (#pragma pack)
                 if (!text.contains("once")) {
                     prog.types.push_back(directiveStmt());

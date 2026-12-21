@@ -102,9 +102,16 @@ void Parser::paramList(std::vector<Param>& ps, bool& variadic) {
     } while (acceptP(","));
 }
 
+static bool doesSomething(const Expr& e, const std::map<std::string, std::string>& macros) {
+    if (e.k == EK::Postfix || e.k == EK::Assign || (e.k == EK::Unary && (e.text == "++" || e.text == "--"))) return true;
+    if (e.k == EK::Call && !e.kids.empty() && !macros.contains(e.kids[0]->text)) return true;
+    return std::any_of(e.kids.begin(), e.kids.end(), [&](const ExprP& k) { return k && doesSomething(*k, macros); });
+}
+
 // `int a[]` / `int a[10]` as a parameter is a pointer, as in C.
 void Parser::adjustParam(Type& t, const std::string& dimQuals) {
     if (t.k != TK::Array) return;
+    if (t.len && doesSomething(*t.len, defs_)) fail("the size of an array parameter runs code (`a[i++]`), which hn would drop: do it in the body");
     Type e = *t.elem;
     if (e.k == TK::Array || e.k == TK::FuncPtr) {  // `int m[][4]` is `int (*m)[4]`
         t = Type{TK::Ptr, "void*"};

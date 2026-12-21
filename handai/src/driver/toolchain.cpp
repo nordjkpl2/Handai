@@ -231,6 +231,12 @@ std::string preprocess(const std::string& probe, const std::vector<std::string>&
     return text;
 }
 
+bool isPlainC(const std::string& file, const std::vector<std::string>& flags) {
+    std::string cmd = compiler() + " -w -fsyntax-only";
+    for (const std::string& f : flags) cmd += " " + quoteArg(f);
+    return runQuiet(cmd + " -x c " + quoteArg(file)) == 0;
+}
+
 bool standardChosen(const std::vector<std::string>& flags) {
     for (const std::string& f : flags)
         if (f.starts_with("-std=")) return true;

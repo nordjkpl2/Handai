@@ -29,6 +29,8 @@ std::string compileCommand(const std::vector<std::string>& cfiles, const std::st
 std::string preprocess(const std::string& probe, const std::vector<std::string>& dirs, const std::vector<std::string>& flags,
                        bool must = false);  // must: a failure is a CompileError, else an empty text
 
+bool isPlainC(const std::string& file, const std::vector<std::string>& flags);  // the C compiler takes it as C, whatever its extension
+
 bool standardChosen(const std::vector<std::string>& flags);  // a -std= among them or in $CC
 
 std::filesystem::path exePath(std::filesystem::path p);  // adds .exe on Windows

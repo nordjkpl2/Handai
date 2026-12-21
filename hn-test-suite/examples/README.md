@@ -213,18 +213,17 @@ vector for       must vectorize or build fails      checkfree  build fails if a 
 
 ## Index
 
-| File | Shows |
-|---|---|
-| `01_hello.hn` | basics, imports, `extern "C"` |
-| `02_ownership.hn` | borrow/move, last-use free, in-place return |
-| `03_inline_data.hn` | inline strings/vec, data enums, zero allocations |
-| `04_sort_align.hn` | sort, comparator inlining, aligned memory |
-| `05_soa_layout.hn` | `soa struct`, forced vectorization |
-| `06_parfor_reduce.hn` | parallel loops, index race check |
-| `07_threads_queues.hn` | threads, typed queues, `freeze` |
-| `08_pools_arenas.hn` | non-nested lifetimes, 4-byte ids, bulk free |
-| `10_c_interop.hn` | `extern "C"`/`export "C"`, function pointers |
-| `11_cpp_interop.hn` | C++ library via `extern "C"` shim, deterministic cleanup |
-| `12_calc_vm.hn` | lexer, parser, bytecode VM, fixed arrays (runs) |
-| `13_estoque.hn` | warehouse sim: methods, hash index, `sort_by`, `owned`, `defer`, CSV (runs) |
-| `reject/` | must-refuse programs with expected error (`checkfree_fail`: BCE as build guarantee) |
+- `01_hello.hn`: basics, imports, `extern "C"`
+- `02_ownership.hn`: borrow/move, last-use free, in-place return
+- `03_inline_data.hn`: inline strings/vec, data enums, zero allocations
+- `04_sort_align.hn`: sort, comparator inlining, aligned memory
+- `05_soa_layout.hn`: `soa struct`, forced vectorization
+- `06_parfor_reduce.hn`: parallel loops, index race check
+- `07_threads_queues.hn`: threads, typed queues, `freeze`
+- `08_pools_arenas.hn`: non-nested lifetimes, 4-byte ids, bulk free
+- `10_c_interop.hn`: `extern "C"`/`export "C"`, function pointers
+- `11_cpp_interop.hn`: C++ library via `extern "C"` shim, deterministic cleanup
+- `12_calc_vm.hn`: lexer, parser, bytecode VM, fixed arrays (runs)
+- `13_estoque.hn`: warehouse sim: methods, hash index, `sort_by`, `owned`, `defer`, CSV (runs)
+- `reject/`: must-refuse programs with expected error (`checkfree_fail`: BCE as build guarantee)
+

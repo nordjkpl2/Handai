@@ -1,0 +1,6 @@
+// expect-error: the size of an array parameter runs code
+// Not plain C (no `;`): hn cannot hand the file over, so it must say it instead of dropping the i++
+int sub(int i, int a[i++]) {
+    return i
+}
+int main() { return 0 }

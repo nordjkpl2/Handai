@@ -244,7 +244,7 @@ private:
     bool condDecl_ = false;                  // the declaration being read ends at `)`
     bool oldStyleAhead() const;
     void oldStyleFunction(Func& f);
-    static void adjustParam(Type& t, const std::string& dimQuals);
+    void adjustParam(Type& t, const std::string& dimQuals);
     StmtP exprStmts(Loc loc);
     bool rangeAhead() const;
     StmtP rangeFor(StmtP s, bool par);

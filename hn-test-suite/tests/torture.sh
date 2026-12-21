@@ -14,6 +14,7 @@ export HN CC=${CC:-clang}
 tmp=$(mktemp -d); export tmp
 one() {
   f=$1; b=$(basename "$f" .c); d="$tmp/$b"; mkdir -p "$d"
+  grep -q 'dg-.*options.*-fwrapv' "$f" && CC="$CC -fwrapv"  # the test asks for it: without it, its overflow is UB
   timeout 20 $CC -w -O1 -o "$d/ref.exe" "$f" -lm >/dev/null 2>&1 || { echo "SKIP $b"; return; }
   timeout 10 "$d/ref.exe" >/dev/null 2>&1 || { echo "SKIP $b"; return; }
   cp "$f" "$d/$b.hn"; cp "$(dirname "$f")"/*.h "$d/" 2>/dev/null

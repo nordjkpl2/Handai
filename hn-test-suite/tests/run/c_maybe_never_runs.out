@@ -1,2 +1,5 @@
+tests/run/c_maybe_never_runs.hn:7:19: warning: 'x' is used before it gets a value: give it one where it is declared
+tests/run/c_maybe_never_runs.hn:12:37: warning: 'p' is NULL here: reaching through it crashes (check it, or give it memory first)
+tests/run/c_maybe_never_runs.hn:21:16: warning: 'q' is NULL here: reaching through it crashes (check it, or give it memory first)
 17 8
 1 2

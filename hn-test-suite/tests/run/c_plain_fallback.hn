@@ -1,0 +1,17 @@
+/* Valid C that hn cannot keep by itself: the file goes to the C compiler as written, same meaning */
+#include <stdio.h>
+#define LIMIT 2
+#pragma push_macro("LIMIT")
+#undef LIMIT
+#define LIMIT 1
+#pragma pop_macro("LIMIT")
+#define DECL(N) typedef struct { char x[N]; } A##N;
+DECL(3) DECL(5)
+int old();
+int sub(int i, int array[i++]) { return i; }
+int main(void) {
+    int array[10];
+    printf("%d %d %d %d\n", LIMIT, sub(10, array), (int)sizeof(A5), old(4, 5));
+    return 0;
+}
+int old(a, b) int a, b; { return a * b; }

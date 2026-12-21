@@ -20,6 +20,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -50,6 +51,17 @@ static bool readInput(const std::string& path, std::string& text) {
     if (readFile(path, text)) return true;
     std::cerr << "hn: cannot open " << path << "\n";
     return false;
+}
+
+// Valid C always compiles: a .hn that is only C, and that hn refuses or cannot write back, is treated as a .c file
+// (memory errors become warnings).
+// `why`: what stopped hn. Costs one syntax check, only when there was an error.
+static bool asPlainC(const Options& o, const std::string& source, const std::string& why, bool lines, std::string& c, CNeeds& needs) {
+    if (o.emitCpp || needs.cpp || !isPlainC(o.in, o.flags)) return false;
+    std::cerr << "hn: " << o.in << " is plain C, compiled as written. hn stopped at: " << why << "\n";
+    needs = {};
+    c = (lines ? "#line 1 \"" + fs::path(o.in).generic_string() + "\"\n" : "") + source;
+    return checkC(o.in, source, o.flags, o.strict);
 }
 
 int main(int argc, char** argv) {
@@ -134,11 +146,22 @@ int main(int argc, char** argv) {
     if (!o.in.empty()) {
         // When hn itself runs the C compiler, `#line` makes its errors point at the .hn source. The C that the
         // user keeps (`out`, `direct`, `-o file.c`) stays clean.
+        const bool lines = o.run || (o.build && !onlyC);
+        std::ostringstream said;  // held back: a file that turns out to be plain C has no errors
+        std::streambuf* const screen = std::cerr.rdbuf(said.rdbuf());
+        bool done = false;
         try {  // the headers are read lazily, so their failure can come from any stage
-            if (!compileHn(o.in, source, o.unchecked, o.run || (o.build && !onlyC), o.defines, o.flags, linksC, o.strict, o.emitCpp, c, needs, header || hnIncluded ? &h : nullptr)) return 1;
+            done = compileHn(o.in, source, o.unchecked, lines, o.defines, o.flags, linksC, o.strict, o.emitCpp, c, needs, header || hnIncluded ? &h : nullptr);
         } catch (const CompileError& e) {
             std::cerr << o.in << ": " << e.msg << "\n";
-            return 1;
+        }
+        std::cerr.rdbuf(screen);
+        const std::string text = said.str();
+        const size_t error = std::min(text.find("error"), text.size()), from = text.rfind('\n', error) + 1;
+        if (done || header || hnIncluded ||
+            !asPlainC(o, source, text.substr(from, text.find('\n', error) - from), lines, c, needs)) {
+            std::cerr << text;
+            if (!done) return 1;
         }
     }
     std::vector<std::string> csources = o.cfiles;  // what the C compiler gets: copies where the include was replaced
@@ -213,7 +236,12 @@ int main(int argc, char** argv) {
     if (o.outDir && o.in.empty()) sources.clear();
     sources.insert(sources.end(), csources.begin(), csources.end());
     const Clock::time_point ccStart = Clock::now();
-    const int ccRc = shell(compileCommand(sources, exe.string(), o.in, cc));
+    int ccRc = shell(compileCommand(sources, exe.string(), o.in, cc));
+    if (ccRc != 0 && !o.in.empty() && !o.outDir && !hnIncluded && asPlainC(o, source, "the C it wrote (errors above)", true, c, needs)) {
+        std::ofstream(sources[0], std::ios::binary) << c;
+        cc.c23 = false;
+        ccRc = shell(compileCommand(sources, exe.string(), o.in, cc));
+    }
     if (status) std::cerr << "\r\x1b[K" << std::flush;
     if (o.time) printTime("C compiler", ccStart);
     if (ccRc != 0) {
