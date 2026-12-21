@@ -57,8 +57,6 @@ só o Runtime que vc usa
 (10%) █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
 ```
 
-<div align="center">
-
 - [x] 0 — syntax
 - [ ] 1 — ""100%"" aproxx for C Code
 - [ ] 2 — ""100%"" aproxx for C++ Code
@@ -66,5 +64,4 @@ só o Runtime que vc usa
 - [ ] 4 — Libs/
 - [ ] 5 — full working --emit=c++ to c projects and c for c++
 
-</div>
 </div>
