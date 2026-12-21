@@ -1,5 +1,0 @@
--xc++
--Isrc
--Wall
--Wextra
--Wpedantic

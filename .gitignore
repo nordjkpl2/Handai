@@ -24,7 +24,12 @@ build6/
 .build6
 .private
 .cache
+handai/.clang-tidy
+.clang-tidy
+*.clang-tidy
 compile_commands.json
+compile_flags.txt
+handai/compile_flags.txt
 .new
 *.new
 *.sh.new
@@ -45,3 +50,5 @@ Claude.md
 *.claude
 .claude/
 CODEX.md
+
+// project by nordjkpl2
